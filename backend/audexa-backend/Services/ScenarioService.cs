@@ -272,8 +272,6 @@ public sealed class ScenarioService
         foreach (var step in steps)
         {
             var number = step.Order + 1;
-            if (step.AudioTracks.Count > 0)
-                errors.Add($"Step {number}: multilingual playback routing is not yet enabled in the current playback engine.");
             var mode = NormalizeVideoAudioMode(step.VideoAudioMode, step.VideoFileId.HasValue);
             if (step.AudioTracks.Count > 0)
             {
@@ -290,9 +288,13 @@ public sealed class ScenarioService
                 {
                     var route = settings?.TranslationRoutes.FirstOrDefault(route =>
                         string.Equals(route.LanguageCode, track.LanguageCode, StringComparison.OrdinalIgnoreCase));
+                    // A missing or disabled route means this language is intentionally not sent
+                    // to a TT125. Only enabled routes participate in playback validation.
                     if (route is null || !route.IsEnabled)
+                        continue;
+                    if (string.IsNullOrWhiteSpace(route.OutputId))
                     {
-                        errors.Add($"Step {number}: translation route for '{track.LanguageCode}' is not configured or disabled.");
+                        errors.Add($"Step {number}: enabled translation route for '{track.LanguageCode}' has no output configured.");
                         continue;
                     }
                     if (mappings.Values.Any(ids => ids.Contains(route.OutputId, StringComparer.Ordinal)))

@@ -576,13 +576,13 @@ export function useScenarios({
           }
           for (const track of step.audioTracks.filter((item) => item.languageCode !== step.primaryLanguage)) {
             const route = audioSettingsQuery.data?.translationRoutes?.find((item) => item.languageCode === track.languageCode)
-            if (!route || !route.isEnabled || !route.outputId) {
-              errors.push(`Шаг ${number}: не настроен выход TT125 для языка ${track.languageCode.toUpperCase()}.`)
-            } else if (audioSettingsQuery.data?.mappings.some((mapping) => mapping.outputId === route.outputId)) {
+            // An explicitly disabled translation route means that language is intentionally omitted.
+            if (route?.isEnabled && !route.outputId) {
+              errors.push(`Шаг ${number}: для включённого передатчика ${track.languageCode.toUpperCase()} не выбран ASIO-выход.`)
+            } else if (route?.isEnabled && route.outputId && audioSettingsQuery.data?.mappings.some((mapping) => mapping.outputId === route.outputId)) {
               errors.push(`Шаг ${number}: выход ${route.outputId} одновременно назначен комнате и передатчику.`)
             }
           }
-          errors.push(`Шаг ${number}: мультиязычное воспроизведение ещё не подключено к Playback Engine.`)
         }
 
         if (!hasAudio && !hasVideo) {
