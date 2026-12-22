@@ -35,5 +35,10 @@ public class ScenarioStep
 
     public AudioFile? TranslationAudioFile { get; set; }
 
+    /// <summary>Language played through the room output for multilingual steps.</summary>
+    public string? PrimaryLanguage { get; set; }
+
+    public ICollection<ScenarioStepAudioTrack> AudioTracks { get; set; } = new List<ScenarioStepAudioTrack>();
+
     public int DelayMs { get; set; }
 }

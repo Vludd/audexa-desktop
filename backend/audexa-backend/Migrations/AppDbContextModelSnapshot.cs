@@ -120,6 +120,22 @@ namespace audexa_backend.Migrations
                     b.ToTable("AudioConfigurations");
                 });
 
+            modelBuilder.Entity("audexa_backend.Models.TranslationRoute", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<Guid>("AudioConfigurationId").HasColumnType("TEXT");
+                    b.Property<string>("LanguageCode").IsRequired().HasMaxLength(8).HasColumnType("TEXT");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+                    b.Property<string>("TransmitterName").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+                    b.Property<string>("RfChannel").HasMaxLength(32).HasColumnType("TEXT");
+                    b.Property<string>("OutputId").IsRequired().HasMaxLength(128).HasColumnType("TEXT");
+                    b.Property<bool>("IsEnabled").HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.HasIndex("AudioConfigurationId", "LanguageCode").IsUnique();
+                    b.HasIndex("AudioConfigurationId", "OutputId").IsUnique();
+                    b.ToTable("TranslationRoutes");
+                });
+
             modelBuilder.Entity("audexa_backend.Models.AudioFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -324,6 +340,18 @@ namespace audexa_backend.Migrations
                     b.ToTable("Scenarios");
                 });
 
+            modelBuilder.Entity("audexa_backend.Models.ScenarioStepAudioTrack", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<Guid>("ScenarioStepId").HasColumnType("TEXT");
+                    b.Property<string>("LanguageCode").IsRequired().HasMaxLength(8).HasColumnType("TEXT");
+                    b.Property<Guid>("AudioFileId").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("AudioFileId");
+                    b.HasIndex("ScenarioStepId", "LanguageCode").IsUnique();
+                    b.ToTable("ScenarioStepAudioTracks");
+                });
+
             modelBuilder.Entity("audexa_backend.Models.ScenarioStep", b =>
                 {
                     b.Property<Guid>("Id")
@@ -335,6 +363,10 @@ namespace audexa_backend.Migrations
 
                     b.Property<string>("DisplayKey")
                         .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PrimaryLanguage")
+                        .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("DelayMs")
@@ -380,6 +412,32 @@ namespace audexa_backend.Migrations
                     b.HasIndex("MediaHostId");
 
                     b.ToTable("ScenarioSteps");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.TranslationRoute", b =>
+                {
+                    b.HasOne("audexa_backend.Models.AudioConfiguration", "AudioConfiguration")
+                        .WithMany("TranslationRoutes")
+                        .HasForeignKey("AudioConfigurationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("AudioConfiguration");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.ScenarioStepAudioTrack", b =>
+                {
+                    b.HasOne("audexa_backend.Models.AudioFile", "AudioFile")
+                        .WithMany()
+                        .HasForeignKey("AudioFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                    b.HasOne("audexa_backend.Models.ScenarioStep", "ScenarioStep")
+                        .WithMany("AudioTracks")
+                        .HasForeignKey("ScenarioStepId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("AudioFile");
+                    b.Navigation("ScenarioStep");
                 });
 
             modelBuilder.Entity("audexa_backend.Models.OutputMapping", b =>
@@ -447,6 +505,7 @@ namespace audexa_backend.Migrations
                     b.Navigation("MediaHost");
 
                     b.Navigation("Scenario");
+                    b.Navigation("AudioTracks");
                 });
 
             modelBuilder.Entity("audexa_backend.Models.ScenarioStep", b =>
@@ -511,6 +570,7 @@ namespace audexa_backend.Migrations
             modelBuilder.Entity("audexa_backend.Models.AudioConfiguration", b =>
                 {
                     b.Navigation("Mappings");
+                    b.Navigation("TranslationRoutes");
                 });
 
             modelBuilder.Entity("audexa_backend.Models.Room", b =>

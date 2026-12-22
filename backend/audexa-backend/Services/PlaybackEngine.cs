@@ -80,6 +80,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             .Include(x => x.Steps).ThenInclude(x => x.TranslationAudioFile)
             .Include(x => x.Steps).ThenInclude(x => x.VideoFile)
             .Include(x => x.Steps).ThenInclude(x => x.MediaHost)
+            .Include(x => x.Steps).ThenInclude(x => x.AudioTracks)
             .FirstOrDefaultAsync(x => x.Id == scenarioId, cancellationToken);
 
         if (scenario is null)
@@ -88,6 +89,8 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             throw new PlaybackException("SCENARIO_INACTIVE", "Scenario is inactive. Activate it before starting playback.");
         if (scenario.Steps.Count == 0)
             throw new PlaybackException("SCENARIO_EMPTY", "Scenario has no steps.");
+        if (scenario.Steps.Any(step => step.PrimaryLanguage is not null || step.AudioTracks.Count > 0))
+            throw new PlaybackException("MULTILINGUAL_PLAYBACK_NOT_READY", "This scenario contains multilingual audio tracks, but multilingual playback routing has not been enabled yet.");
 
         var steps = scenario.Steps.OrderBy(x => x.Order).ToList();
         var requiresAudioEngine = steps.Any(x =>

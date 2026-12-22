@@ -13,4 +13,6 @@ public class AudioConfiguration
     public DateTime UpdatedAt { get; set; }
 
     public ICollection<OutputMapping> Mappings { get; set; } = new List<OutputMapping>();
+
+    public ICollection<TranslationRoute> TranslationRoutes { get; set; } = new List<TranslationRoute>();
 }

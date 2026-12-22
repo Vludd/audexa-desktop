@@ -6,12 +6,15 @@ import {
   Trash2,
   Clock3,
   Film,
+  Languages,
+  Music,
+  DoorOpen,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import ConfirmDialog from "@/components/ui/confirm-dialog"
 import { useConfirm } from "@/hooks/useConfirm"
-import type { AudioFile, Room, ScenarioStep } from "@/types"
+import type { AudioFile, AudioLanguage, Room, ScenarioStep } from "@/types"
 import type { VideoFile } from "@/api/video"
 import type { MediaHost } from "@/api/mediaHosts"
 import { t } from "@/i18n"
@@ -108,12 +111,48 @@ export default function ScenarioStepsTable({
       audioFileId: file?.id ?? null,
       file: file?.filename ?? "",
       duration: file?.duration ?? 0,
+      primaryLanguage: null,
+      audioTracks: [],
       videoFileId: null,
       videoName: "",
       mediaHostId: null,
       mediaHostName: "",
       displayKey: null,
       videoAudioMode: null,
+    })
+  }
+
+  const handleLanguageTrackChange = (step: ScenarioStep, languageCode: AudioLanguage, fileId: string) => {
+    const nextTracks = step.audioTracks.filter((track) => track.languageCode !== languageCode)
+    if (fileId !== "__none__") nextTracks.push({ languageCode, audioFileId: fileId })
+    const primaryTrack = nextTracks.find((track) => track.languageCode === step.primaryLanguage)
+    const primaryFile = audioFiles.find((file) => file.id === primaryTrack?.audioFileId)
+    const trackDuration = Math.max(0, ...nextTracks.map((track) =>
+      audioFiles.find((file) => file.id === track.audioFileId)?.duration ?? 0,
+    ))
+
+    onUpdateStep(step.id, {
+      audioTracks: nextTracks,
+      audioFileId: primaryFile?.id ?? null,
+      file: primaryFile?.filename ?? "",
+      duration: trackDuration,
+      translationAudioFileId: null,
+      translationFile: "",
+      translationDuration: 0,
+    })
+  }
+
+  const handlePrimaryLanguageChange = (step: ScenarioStep, languageCode: AudioLanguage) => {
+    const primaryTrack = step.audioTracks.find((track) => track.languageCode === languageCode)
+    const primaryFile = audioFiles.find((file) => file.id === primaryTrack?.audioFileId)
+    const trackDuration = Math.max(0, ...step.audioTracks.map((track) =>
+      audioFiles.find((file) => file.id === track.audioFileId)?.duration ?? 0,
+    ))
+    onUpdateStep(step.id, {
+      primaryLanguage: languageCode,
+      audioFileId: primaryFile?.id ?? null,
+      file: primaryFile?.filename ?? "",
+      duration: trackDuration,
     })
   }
 
@@ -141,6 +180,7 @@ export default function ScenarioStepsTable({
             (display) => display.displayKey === step.displayKey,
           )
           const isVideoStep = Boolean(step.videoFileId)
+          const isMultilingualStep = step.audioTracks.length > 0 || step.primaryLanguage !== null
           const videoAudioMode = step.videoAudioMode ?? "Muted"
           const videoAudioModeLabel = {
             Muted: t("scenarios.steps.videoAudioMuted"),
@@ -241,56 +281,165 @@ export default function ScenarioStepsTable({
               </header>
 
               <div className="min-w-0 space-y-3 p-3">
-                <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-                  <Field label={t("scenarios.steps.room")}>
-                    <Select
-                      value={step.roomId || undefined}
-                      disabled={isVideoStep && step.videoAudioMode !== "RoomOutput"}
-                      onValueChange={(roomId) => {
-                        if (roomId != null) handleRoomChange(step, roomId)
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.room")}>
-                        <SelectValue placeholder={t("scenarios.steps.chooseRoom")}>
-                          {rooms.find((room) => room.id === step.roomId)?.name ?? t("scenarios.steps.chooseRoom")}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {rooms.map((room) => (
-                          <SelectItem key={room.id} value={room.id}>{room.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {isVideoStep && step.videoAudioMode !== "RoomOutput" ? (
-                      <span className="block text-[10px] text-muted-foreground">{t("scenarios.steps.roomNotRequired")}</span>
-                    ) : null}
-                    {hasRoomOutputIssue && (
-                      <span className="block text-[10px] text-destructive" role="status">
-                        {t("scenarios.validation.roomOutputHint")}
-                      </span>
-                    )}
-                  </Field>
-
-                  <Field label={t("scenarios.steps.audioFile")}>
-                    <Select
-                      value={selectedAudioId || undefined}
-                      onValueChange={(fileId) => {
-                        if (fileId != null) handleAudioChange(step, fileId)
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.audioFile")}>
-                        <SelectValue placeholder={t("scenarios.steps.chooseAudioFile")}>
-                          {audioFiles.find((file) => file.id === selectedAudioId)?.name ?? t("scenarios.steps.chooseAudioFile")}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {audioFiles.map((file) => (
-                          <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                  <DoorOpen className="size-3.5" />
+                  {t("scenarios.steps.room")}
                 </div>
+
+                <Field label={t("scenarios.steps.room")}>
+                  <Select
+                    value={step.roomId || undefined}
+                    disabled={isVideoStep && step.videoAudioMode !== "RoomOutput"}
+                    onValueChange={(roomId) => {
+                      if (roomId != null) handleRoomChange(step, roomId)
+                    }}
+                  >
+                    <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.room")}>
+                      <SelectValue placeholder={t("scenarios.steps.chooseRoom")}>
+                        {rooms.find((room) => room.id === step.roomId)?.name ?? t("scenarios.steps.chooseRoom")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {rooms.map((room) => (
+                        <SelectItem key={room.id} value={room.id}>{room.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {isVideoStep && step.videoAudioMode !== "RoomOutput" ? (
+                    <span className="block text-[10px] text-muted-foreground">{t("scenarios.steps.roomNotRequired")}</span>
+                  ) : null}
+                  {hasRoomOutputIssue && (
+                    <span className="block text-[10px] text-destructive" role="status">
+                      {t("scenarios.validation.roomOutputHint")}
+                    </span>
+                  )}
+                </Field>
+
+                <div className="border-t pt-3">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                    <Music className="size-3.5" />
+                    {t("scenarios.steps.audioFile")}
+                  </div>
+                  <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+                    {!isMultilingualStep && <Field label={t("scenarios.steps.audioFile")}>
+                      <Select
+                        value={selectedAudioId || undefined}
+                        disabled={isMultilingualStep}
+                        onValueChange={(fileId) => {
+                          if (fileId != null) handleAudioChange(step, fileId)
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.audioFile")}>
+                          <SelectValue placeholder={t("scenarios.steps.chooseAudioFile")}>
+                            {audioFiles.find((file) => file.id === selectedAudioId)?.name ?? t("scenarios.steps.chooseAudioFile")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {audioFiles.map((file) => (
+                            <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>}
+                  </div>
+                </div>
+
+                {!isVideoStep && (
+                  <Field label="Режим аудио">
+                    <Select
+                      value={isMultilingualStep ? "multilingual" : "single"}
+                      onValueChange={(value) => {
+                        if (value === "multilingual") {
+                          onUpdateStep(step.id, {
+                            primaryLanguage: step.primaryLanguage ?? "ru",
+                            audioTracks: step.audioTracks,
+                            audioFileId: null,
+                            file: "",
+                            duration: 0,
+                            translationAudioFileId: null,
+                            translationFile: "",
+                            translationDuration: 0,
+                          })
+                        } else {
+                          onUpdateStep(step.id, {
+                            primaryLanguage: null,
+                            audioTracks: [],
+                            audioFileId: null,
+                            file: "",
+                            duration: 0,
+                          })
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="h-9 w-full text-xs">
+                        <SelectValue>{isMultilingualStep ? "Три языковые дорожки" : "Одна аудиодорожка"}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="single">Одна аудиодорожка</SelectItem>
+                        <SelectItem value="multilingual">RU + KZ + EN</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+
+                {isMultilingualStep && (
+                  <div className="space-y-3 rounded-md border border-primary/20 bg-primary/5 p-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold">
+                      <Languages className="size-3.5" />
+                      Языковые версии
+                    </div>
+                    <Field label="Основной язык комнаты">
+                      <Select
+                        value={step.primaryLanguage ?? "ru"}
+                        onValueChange={(value) => {
+                          if (value === "ru" || value === "kk" || value === "en") handlePrimaryLanguageChange(step, value)
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full text-xs">
+                          <SelectValue>{step.primaryLanguage === "kk" ? "Қазақша" : step.primaryLanguage === "en" ? "English" : "Русский"}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ru">Русский · колонки комнаты</SelectItem>
+                          <SelectItem value="kk">Қазақша · колонки комнаты</SelectItem>
+                          <SelectItem value="en">English · колонки комнаты</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-3">
+                      {([
+                        ["ru", "Русский", "TT125 RU"],
+                        ["kk", "Қазақша", "TT125 KZ"],
+                        ["en", "English", "TT125 EN"],
+                      ] as const).map(([languageCode, label, route]) => {
+                        const selectedTrack = step.audioTracks.find((track) => track.languageCode === languageCode)
+                        const isPrimary = step.primaryLanguage === languageCode
+                        return (
+                          <Field key={languageCode} label={`${label} · ${isPrimary ? "Основной звук" : route}`}>
+                            <Select
+                              value={selectedTrack?.audioFileId ?? "__none__"}
+                              onValueChange={(fileId) => handleLanguageTrackChange(step, languageCode, fileId ?? "__none__")}
+                            >
+                              <SelectTrigger className="h-9 w-full text-xs">
+                                <SelectValue>{audioFiles.find((file) => file.id === selectedTrack?.audioFileId)?.name ?? "Выбрать аудиофайл"}</SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="__none__">Не выбран</SelectItem>
+                                {audioFiles.map((file) => (
+                                  <SelectItem
+                                    key={file.id}
+                                    value={file.id}
+                                    disabled={step.audioTracks.some((track) => track.languageCode !== languageCode && track.audioFileId === file.id)}
+                                  >{file.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </Field>
+                        )
+                      })}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">Выбранная основная версия пойдёт в акустику комнаты. Две остальные будут направлены на TT125 соответствующих языков. До завершения многоканального Playback Engine запуск такого шага заблокирован.</p>
+                  </div>
+                )}
 
                 <div className="border-t pt-3">
                   <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
@@ -326,6 +475,8 @@ export default function ScenarioStepsTable({
                             translationAudioFileId: null,
                             translationFile: "",
                             translationDuration: 0,
+                            primaryLanguage: null,
+                            audioTracks: [],
                             videoAudioMode: video ? (step.videoAudioMode ?? "Muted") : null,
                           })
                         }}
@@ -413,57 +564,65 @@ export default function ScenarioStepsTable({
                   </div>
                 </div>
 
-                <div className="grid min-w-0 grid-cols-1 gap-3 border-t pt-3 sm:grid-cols-3">
-                  <Field label={t("scenarios.steps.translationAudio")} className="sm:col-span-1">
-                    <Select
-                      value={step.translationAudioFileId ?? "__none__"}
-                      disabled={isVideoStep}
-                      onValueChange={(fileId) => {
-                        if (fileId == null) return
-                        const selected = fileId === "__none__" ? undefined : audioFiles.find((file) => file.id === fileId)
-                        onUpdateStep(step.id, {
-                          translationAudioFileId: selected?.id ?? null,
-                          translationFile: selected?.filename ?? "",
-                          translationDuration: selected?.duration ?? 0,
-                        })
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.translationAudio")}>
-                        <SelectValue>
-                          {step.translationAudioFileId
-                            ? audioFiles.find((file) => file.id === step.translationAudioFileId)?.name ?? t("scenarios.steps.translationFileUnavailable")
-                            : t("scenarios.steps.noTranslation")}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{t("scenarios.steps.noTranslation")}</SelectItem>
-                        {audioFiles.map((file) => (
-                          <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {step.translationAudioFileId && step.duration > 0 && step.translationDuration > 0 &&
-                      Math.abs(step.duration - step.translationDuration) >= 1 && (
-                        <span className="block text-[10px] text-amber-600 dark:text-amber-400" role="status">
-                          ⚠ {t("scenarios.steps.durationMismatch", {
-                            seconds: Math.round(Math.abs(step.duration - step.translationDuration)),
-                          })}
-                        </span>
-                      )}
-                  </Field>
+                <div className="border-t pt-3">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                    <Languages className="size-3.5" />
+                    {t("scenarios.steps.translationAudio")}
+                  </div>
+                
+                  <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+                    
+                    {!isMultilingualStep && <Field label={t("scenarios.steps.translationAudio")} className="sm:col-span-1">
+                      <Select
+                        value={step.translationAudioFileId ?? "__none__"}
+                        disabled={isVideoStep || isMultilingualStep}
+                        onValueChange={(fileId) => {
+                          if (fileId == null) return
+                          const selected = fileId === "__none__" ? undefined : audioFiles.find((file) => file.id === fileId)
+                          onUpdateStep(step.id, {
+                            translationAudioFileId: selected?.id ?? null,
+                            translationFile: selected?.filename ?? "",
+                            translationDuration: selected?.duration ?? 0,
+                          })
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.translationAudio")}>
+                          <SelectValue>
+                            {step.translationAudioFileId
+                              ? audioFiles.find((file) => file.id === step.translationAudioFileId)?.name ?? t("scenarios.steps.translationFileUnavailable")
+                              : t("scenarios.steps.noTranslation")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">{t("scenarios.steps.noTranslation")}</SelectItem>
+                          {audioFiles.map((file) => (
+                            <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {step.translationAudioFileId && step.duration > 0 && step.translationDuration > 0 &&
+                        Math.abs(step.duration - step.translationDuration) >= 1 && (
+                          <span className="block text-[10px] text-amber-600 dark:text-amber-400" role="status">
+                            ⚠ {t("scenarios.steps.durationMismatch", {
+                              seconds: Math.round(Math.abs(step.duration - step.translationDuration)),
+                            })}
+                          </span>
+                        )}
+                    </Field>}
 
-                  <Field label={t("scenarios.steps.delayBeforeStartSeconds")}>
-                    <div className="relative">
-                      <StepDelayInput delay={step.delay} onCommit={(delay) => onUpdateStep(step.id, { delay })} />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">с</span>
-                    </div>
-                  </Field>
+                    <Field label={t("scenarios.steps.delayBeforeStartSeconds")}>
+                      <div className="relative">
+                        <StepDelayInput delay={step.delay} onCommit={(delay) => onUpdateStep(step.id, { delay })} />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">с</span>
+                      </div>
+                    </Field>
 
-                  <div className="min-w-0">
-                    <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">{t("scenarios.steps.duration")}</div>
-                    <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/30 px-3 text-xs tabular-nums">
-                      <Clock3 className="size-3.5 text-muted-foreground" />
-                      <span className="font-semibold">{formatTime(step.duration)}</span>
+                    <div className="min-w-0">
+                      <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">{t("scenarios.steps.duration")}</div>
+                      <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/30 px-3 text-xs tabular-nums">
+                        <Clock3 className="size-3.5 text-muted-foreground" />
+                        <span className="font-semibold">{formatTime(step.duration)}</span>
+                      </div>
                     </div>
                   </div>
                 </div>

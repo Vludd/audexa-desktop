@@ -380,6 +380,8 @@ export function useScenarios({
             translationAudioFileId: step?.translationAudioFileId ?? null,
             translationFile: step?.translationFile ?? "",
             translationDuration: step?.translationDuration ?? 0,
+            primaryLanguage: step?.primaryLanguage ?? null,
+            audioTracks: step?.audioTracks ?? [],
             videoFileId: step?.videoFileId ?? null,
             videoName: step?.videoName ?? "",
             mediaHostId: step?.mediaHostId ?? null,
@@ -558,6 +560,31 @@ export function useScenarios({
         const hasAudio = Boolean(step.audioFileId)
         const hasVideo = Boolean(step.videoFileId)
 
+        if (step.primaryLanguage !== null || step.audioTracks.length > 0) {
+          const languages = new Set(step.audioTracks.map((track) => track.languageCode))
+          if (!step.primaryLanguage || !["ru", "kk", "en"].every((language) => languages.has(language as "ru" | "kk" | "en"))) {
+            errors.push(`Шаг ${number}: необходимо назначить аудиофайлы для RU, KZ и EN и выбрать основной язык.`)
+          }
+          if (!step.audioTracks.some((track) => track.languageCode === step.primaryLanguage && track.audioFileId === step.audioFileId)) {
+            errors.push(`Шаг ${number}: основной аудиофайл должен соответствовать выбранному основному языку.`)
+          }
+          if (step.audioTracks.some((track) => !audioFiles.some((file) => file.id === track.audioFileId))) {
+            errors.push(`Шаг ${number}: один или несколько языковых аудиофайлов недоступны.`)
+          }
+          if (new Set(step.audioTracks.map((track) => track.audioFileId)).size !== step.audioTracks.length) {
+            errors.push(`Шаг ${number}: для каждого языка нужен отдельный аудиофайл.`)
+          }
+          for (const track of step.audioTracks.filter((item) => item.languageCode !== step.primaryLanguage)) {
+            const route = audioSettingsQuery.data?.translationRoutes?.find((item) => item.languageCode === track.languageCode)
+            if (!route || !route.isEnabled || !route.outputId) {
+              errors.push(`Шаг ${number}: не настроен выход TT125 для языка ${track.languageCode.toUpperCase()}.`)
+            } else if (audioSettingsQuery.data?.mappings.some((mapping) => mapping.outputId === route.outputId)) {
+              errors.push(`Шаг ${number}: выход ${route.outputId} одновременно назначен комнате и передатчику.`)
+            }
+          }
+          errors.push(`Шаг ${number}: мультиязычное воспроизведение ещё не подключено к Playback Engine.`)
+        }
+
         if (!hasAudio && !hasVideo) {
           errors.push(`Шаг ${number}: ${t("scenarios.steps.mediaStepRequired")}`)
         }
@@ -665,9 +692,17 @@ function canPersistScenario(
     if (!Number.isFinite(step.delay) || step.delay < 0) return false
 
     if (hasAudio) {
+      const validTracks = step.primaryLanguage === null && step.audioTracks.length === 0 || (
+        Boolean(step.primaryLanguage) &&
+        ["ru", "kk", "en"].every((language) => step.audioTracks.some((track) => track.languageCode === language)) &&
+        step.audioTracks.every((track) => audioFiles.some((file) => file.id === track.audioFileId)) &&
+        new Set(step.audioTracks.map((track) => track.audioFileId)).size === step.audioTracks.length &&
+        step.audioTracks.some((track) => track.languageCode === step.primaryLanguage && track.audioFileId === step.audioFileId)
+      )
       return Boolean(step.roomId) &&
         rooms.some((room) => room.id === step.roomId) &&
         audioFiles.some((file) => file.id === step.audioFileId) &&
+        validTracks &&
         (step.translationAudioFileId === null ||
           audioFiles.some((file) => file.id === step.translationAudioFileId))
     }

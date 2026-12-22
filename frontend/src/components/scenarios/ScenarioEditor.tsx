@@ -75,6 +75,8 @@ export default function ScenarioEditor({
       translationAudioFileId: null,
       translationFile: "",
       translationDuration: 0,
+      primaryLanguage: null,
+      audioTracks: [],
       videoFileId: null,
       videoName: "",
       mediaHostId: null,

@@ -25,7 +25,7 @@ public sealed class ScenarioService
     {
         var scenarios = await _db.Scenarios
             .AsNoTracking()
-            .Include(x => x.Steps)
+            .Include(x => x.Steps).ThenInclude(x => x.AudioTracks)
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
 
@@ -38,7 +38,7 @@ public sealed class ScenarioService
     {
         var scenario = await _db.Scenarios
             .AsNoTracking()
-            .Include(x => x.Steps)
+            .Include(x => x.Steps).ThenInclude(x => x.AudioTracks)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         return scenario is null ? null : ToDto(scenario);
@@ -63,7 +63,8 @@ public sealed class ScenarioService
         await ValidateStepsAsync(
             steps.Select(x => new StepInput(
                 x.RoomId, x.AudioFileId, x.DelayMs, x.TranslationAudioFileId,
-                x.VideoFileId, x.MediaHostId, x.DisplayKey, x.VideoAudioMode)).ToList(),
+                x.VideoFileId, x.MediaHostId, x.DisplayKey, x.VideoAudioMode,
+                x.PrimaryLanguage, x.AudioTracks)).ToList(),
             cancellationToken);
 
         if (normalized.Status == "active" && steps.Count == 0)
@@ -93,7 +94,8 @@ public sealed class ScenarioService
                 scenario.Id,
                 index,
                 step.RoomId, step.AudioFileId, step.DelayMs, step.TranslationAudioFileId,
-                step.VideoFileId, step.MediaHostId, step.DisplayKey, step.VideoAudioMode))
+                step.VideoFileId, step.MediaHostId, step.DisplayKey, step.VideoAudioMode,
+                step.PrimaryLanguage, step.AudioTracks))
             .ToList();
 
         _db.Scenarios.Add(scenario);
@@ -135,7 +137,8 @@ public sealed class ScenarioService
         await ValidateStepsAsync(
             requestedSteps.Select(x => new StepInput(
                 x.RoomId, x.AudioFileId, x.DelayMs, x.TranslationAudioFileId,
-                x.VideoFileId, x.MediaHostId, x.DisplayKey, x.VideoAudioMode)).ToList(),
+                x.VideoFileId, x.MediaHostId, x.DisplayKey, x.VideoAudioMode,
+                x.PrimaryLanguage, x.AudioTracks)).ToList(),
             cancellationToken);
 
         if (normalized.Status == "active" && requestedSteps.Count == 0)
@@ -178,7 +181,8 @@ public sealed class ScenarioService
                 scenario.Id,
                 index,
                 step.RoomId, step.AudioFileId, step.DelayMs, step.TranslationAudioFileId,
-                step.VideoFileId, step.MediaHostId, step.DisplayKey, step.VideoAudioMode))
+                step.VideoFileId, step.MediaHostId, step.DisplayKey, step.VideoAudioMode,
+                step.PrimaryLanguage, step.AudioTracks))
             .ToList();
 
         if (newSteps.Count > 0)
@@ -229,6 +233,7 @@ public sealed class ScenarioService
             .Include(x => x.Steps).ThenInclude(x => x.TranslationAudioFile)
             .Include(x => x.Steps).ThenInclude(x => x.VideoFile)
             .Include(x => x.Steps).ThenInclude(x => x.MediaHost)
+            .Include(x => x.Steps).ThenInclude(x => x.AudioTracks).ThenInclude(x => x.AudioFile)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (scenario is null) return null;
 
@@ -242,7 +247,9 @@ public sealed class ScenarioService
 
         var requiresAudioEngine = steps.Any(x => x.AudioFileId.HasValue ||
             (x.VideoFileId.HasValue && string.Equals(x.VideoAudioMode, "RoomOutput", StringComparison.OrdinalIgnoreCase)));
-        var settings = await _db.AudioConfigurations.AsNoTracking().Include(x => x.Mappings)
+        var settings = await _db.AudioConfigurations.AsNoTracking()
+            .Include(x => x.Mappings)
+            .Include(x => x.TranslationRoutes)
             .SingleOrDefaultAsync(cancellationToken);
         AudioDeviceDto? device = null;
         if (requiresAudioEngine)
@@ -265,7 +272,35 @@ public sealed class ScenarioService
         foreach (var step in steps)
         {
             var number = step.Order + 1;
+            if (step.AudioTracks.Count > 0)
+                errors.Add($"Step {number}: multilingual playback routing is not yet enabled in the current playback engine.");
             var mode = NormalizeVideoAudioMode(step.VideoAudioMode, step.VideoFileId.HasValue);
+            if (step.AudioTracks.Count > 0)
+            {
+                foreach (var track in step.AudioTracks)
+                {
+                    if (track.AudioFile is null)
+                        errors.Add($"Step {number}: audio file for language '{track.LanguageCode}' was not found.");
+                    else if (!File.Exists(GetAudioPath(track.AudioFile.StorageFileName)))
+                        errors.Add($"Step {number}: audio file '{track.AudioFile.FileName}' for language '{track.LanguageCode}' is missing from storage.");
+                }
+
+                foreach (var track in step.AudioTracks.Where(track =>
+                    !string.Equals(track.LanguageCode, step.PrimaryLanguage, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var route = settings?.TranslationRoutes.FirstOrDefault(route =>
+                        string.Equals(route.LanguageCode, track.LanguageCode, StringComparison.OrdinalIgnoreCase));
+                    if (route is null || !route.IsEnabled)
+                    {
+                        errors.Add($"Step {number}: translation route for '{track.LanguageCode}' is not configured or disabled.");
+                        continue;
+                    }
+                    if (mappings.Values.Any(ids => ids.Contains(route.OutputId, StringComparer.Ordinal)))
+                        errors.Add($"Step {number}: translation output '{route.OutputId}' is also assigned to a room.");
+                    if (device is not null && !_audioDevices.HasOutput(settings!.DeviceId!, route.OutputId))
+                        errors.Add($"Step {number}: translation output '{route.OutputId}' is unavailable.");
+                }
+            }
             if (!step.AudioFileId.HasValue && !step.VideoFileId.HasValue)
                 errors.Add($"Step {number}: at least one audio file or video file must be selected.");
 
@@ -341,7 +376,9 @@ public sealed class ScenarioService
     {
         var errors = new List<string>();
         var roomIds = steps.Where(x => x.RoomId.HasValue).Select(x => x.RoomId!.Value).Distinct().ToList();
-        var audioIds = steps.SelectMany(x => new[] { x.AudioFileId, x.TranslationAudioFileId })
+        var audioIds = steps.SelectMany(x =>
+                new[] { x.AudioFileId, x.TranslationAudioFileId }
+                    .Concat((x.AudioTracks ?? []).Select(track => (Guid?)track.AudioFileId)))
             .Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
         var videoIds = steps.Where(x => x.VideoFileId.HasValue).Select(x => x.VideoFileId!.Value).Distinct().ToList();
         var hostIds = steps.Where(x => x.MediaHostId.HasValue).Select(x => x.MediaHostId!.Value).Distinct().ToList();
@@ -403,6 +440,52 @@ public sealed class ScenarioService
                 errors.Add($"Step {number}: RoomId is required for video audio routed to a room.");
             if (hasVideo && step.AudioFileId.HasValue)
                 errors.Add($"Step {number}: a video step uses its own soundtrack. Do not attach a separate audio file; select RoomOutput to route the video's soundtrack to the room.");
+            var tracks = step.AudioTracks ?? [];
+            if (tracks.Count > 0)
+            {
+                var primaryLanguage = NormalizeLanguageCode(step.PrimaryLanguage);
+                if (primaryLanguage is null)
+                    errors.Add($"Step {number}: primaryLanguage must be one of ru, kk or en when language tracks are configured.");
+
+                var invalidLanguage = tracks.FirstOrDefault(track => NormalizeLanguageCode(track.LanguageCode) is null);
+                if (invalidLanguage is not null)
+                    errors.Add($"Step {number}: unsupported audio track language '{invalidLanguage.LanguageCode}'. Use ru, kk or en.");
+
+                var duplicateLanguage = tracks
+                    .Where(track => NormalizeLanguageCode(track.LanguageCode) is not null)
+                    .GroupBy(track => NormalizeLanguageCode(track.LanguageCode)!, StringComparer.Ordinal)
+                    .FirstOrDefault(group => group.Count() > 1);
+                if (duplicateLanguage is not null)
+                    errors.Add($"Step {number}: language '{duplicateLanguage.Key}' is configured more than once.");
+
+                if (tracks.GroupBy(track => track.AudioFileId).Any(group => group.Count() > 1))
+                    errors.Add($"Step {number}: each language must reference a different prepared audio file.");
+
+                var primaryTrack = tracks.FirstOrDefault(track =>
+                    string.Equals(NormalizeLanguageCode(track.LanguageCode), primaryLanguage, StringComparison.Ordinal));
+                if (tracks.Count != 3 || !new[] { "ru", "kk", "en" }.All(language =>
+                    tracks.Any(track => string.Equals(NormalizeLanguageCode(track.LanguageCode), language, StringComparison.Ordinal))))
+                    errors.Add($"Step {number}: all three prepared language tracks (ru, kk, en) are required.");
+
+                if (primaryTrack is null)
+                    errors.Add($"Step {number}: an audio track for the primary language '{primaryLanguage}' is required.");
+                else if (step.AudioFileId != primaryTrack.AudioFileId)
+                    errors.Add($"Step {number}: AudioFileId must reference the track selected as the primary language.");
+
+                foreach (var track in tracks)
+                {
+                    if (!existingAudioIds.Contains(track.AudioFileId))
+                        errors.Add($"Step {number}: audio track file '{track.AudioFileId}' was not found.");
+                }
+
+                if (hasVideo && mode != "Muted")
+                    errors.Add($"Step {number}: multilingual audio tracks currently require a muted video source.");
+            }
+            else if (!string.IsNullOrWhiteSpace(step.PrimaryLanguage))
+            {
+                errors.Add($"Step {number}: primaryLanguage cannot be set without audioTracks.");
+            }
+
             if (step.DelayMs < 0)
                 errors.Add($"Step {number}: delay cannot be negative.");
         }
@@ -518,9 +601,10 @@ public sealed class ScenarioService
     private static ScenarioStep ToEntity(
         Guid scenarioId, int order, Guid? roomId, Guid? audioFileId, int delayMs,
         Guid? translationAudioFileId, Guid? videoFileId, Guid? mediaHostId,
-        string? displayKey, string? videoAudioMode)
+        string? displayKey, string? videoAudioMode, string? primaryLanguage,
+        IReadOnlyList<ScenarioStepAudioTrackRequest>? audioTracks)
     {
-        return new ScenarioStep
+        var step = new ScenarioStep
         {
             Id = Guid.NewGuid(), ScenarioId = scenarioId, Order = order,
             RoomId = roomId, AudioFileId = audioFileId,
@@ -528,8 +612,19 @@ public sealed class ScenarioService
             VideoFileId = videoFileId, MediaHostId = mediaHostId,
             DisplayKey = string.IsNullOrWhiteSpace(displayKey) ? null : displayKey.Trim(),
             VideoAudioMode = NormalizeVideoAudioMode(videoAudioMode, videoFileId.HasValue),
+            PrimaryLanguage = NormalizeLanguageCode(primaryLanguage),
             DelayMs = delayMs
         };
+
+        step.AudioTracks = (audioTracks ?? []).Select(track => new ScenarioStepAudioTrack
+        {
+            Id = Guid.NewGuid(),
+            ScenarioStepId = step.Id,
+            LanguageCode = NormalizeLanguageCode(track.LanguageCode) ?? track.LanguageCode.Trim().ToLowerInvariant(),
+            AudioFileId = track.AudioFileId
+        }).ToList();
+
+        return step;
     }
 
     private static ScenarioDto ToDto(Scenario scenario)
@@ -541,7 +636,9 @@ public sealed class ScenarioService
             scenario.Steps.OrderBy(x => x.Order).Select(x => new ScenarioStepDto(
                 x.Id, x.Order, x.RoomId, x.AudioFileId, x.DelayMs,
                 x.TranslationAudioFileId, x.VideoFileId, x.MediaHostId,
-                x.DisplayKey, x.VideoAudioMode)).ToList());
+                x.DisplayKey, x.VideoAudioMode, x.PrimaryLanguage,
+                x.AudioTracks.OrderBy(track => track.LanguageCode)
+                    .Select(track => new ScenarioStepAudioTrackDto(track.LanguageCode, track.AudioFileId)).ToList())).ToList());
     }
 
     private sealed record ScenarioSettings(
@@ -552,9 +649,17 @@ public sealed class ScenarioService
         string Repeat,
         bool StopPrevious);
 
+    private static string? NormalizeLanguageCode(string? languageCode)
+    {
+        if (string.IsNullOrWhiteSpace(languageCode)) return null;
+        var normalized = languageCode.Trim().ToLowerInvariant();
+        return normalized is "ru" or "kk" or "en" ? normalized : null;
+    }
+
     private sealed record StepInput(
         Guid? RoomId, Guid? AudioFileId, int DelayMs, Guid? TranslationAudioFileId,
-        Guid? VideoFileId, Guid? MediaHostId, string? DisplayKey, string? VideoAudioMode);
+        Guid? VideoFileId, Guid? MediaHostId, string? DisplayKey, string? VideoAudioMode,
+        string? PrimaryLanguage, IReadOnlyList<ScenarioStepAudioTrackRequest>? AudioTracks);
 }
 
 public sealed class ScenarioValidationException : Exception
