@@ -130,7 +130,7 @@ export default function LineMappingSettings({
     ? assignedOutputs.get(translationOutput) ?? null
     : null
 
-  const routeOutputIds = translationRoutes.map((route) => route.outputId).filter(Boolean)
+  const routeOutputIds = translationRoutes.filter((route) => route.isEnabled).map((route) => route.outputId).filter(Boolean)
   const conflictCount = useMemo(() => {
     const usage = new Map<string, number>()
     mappings.forEach((mapping) => {
@@ -139,7 +139,7 @@ export default function LineMappingSettings({
     if (translationOutput && !translationRoutes.some((route) => route.outputId === translationOutput)) {
       usage.set(translationOutput, (usage.get(translationOutput) ?? 0) + 1)
     }
-    translationRoutes.forEach((route) => {
+    translationRoutes.filter((route) => route.isEnabled).forEach((route) => {
       if (route.outputId) usage.set(route.outputId, (usage.get(route.outputId) ?? 0) + 1)
     })
     return [...usage.values()].filter((count) => count > 1).length
@@ -192,7 +192,7 @@ export default function LineMappingSettings({
       deviceId: selectedDevice.id,
       mappings,
       translationOutputId: translationOutput,
-      translationRoutes: translationRoutes.filter((route) => Boolean(route.outputId.trim())),
+      translationRoutes: translationRoutes.map((route) => ({ ...route, outputId: route.outputId.trim() })),
     }
 
     setSaveError(null)
@@ -504,8 +504,8 @@ export default function LineMappingSettings({
               </div>
               <div className="grid gap-2 lg:grid-cols-3">
                 {translationRoutes.map((route) => {
-                  const routeOwner = assignedOutputs.get(route.outputId)
-                  const hasRouteConflict = Boolean(route.outputId) && (
+                  const routeOwner = route.isEnabled ? assignedOutputs.get(route.outputId) : undefined
+                  const hasRouteConflict = route.isEnabled && Boolean(route.outputId) && (
                     Boolean(routeOwner) ||
                     translationRoutes.some((other) => other.languageCode !== route.languageCode && other.outputId === route.outputId)
                   )
@@ -553,7 +553,7 @@ export default function LineMappingSettings({
                             <SelectItem value="__none__">Не назначен</SelectItem>
                             {outputs.map((output) => {
                               const usedByRoom = assignedOutputs.has(output.id)
-                              const usedByOtherRoute = translationRoutes.some((other) => other.languageCode !== route.languageCode && other.outputId === output.id)
+                              const usedByOtherRoute = translationRoutes.some((other) => other.isEnabled && other.languageCode !== route.languageCode && other.outputId === output.id)
                               return <SelectItem key={output.id} value={output.id} disabled={usedByRoom || usedByOtherRoute}>{output.name}</SelectItem>
                             })}
                           </SelectContent>
