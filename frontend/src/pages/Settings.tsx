@@ -94,7 +94,21 @@ function isAudioSettingsConfig(value: unknown): value is AudioSettingsConfig {
         (item.outputId === null || typeof item.outputId === "string")
       )
     }) &&
-    (config.translationOutputId === null || typeof config.translationOutputId === "string")
+    (config.translationOutputId === null || typeof config.translationOutputId === "string") &&
+    (config.translationRoutes === undefined || (
+      Array.isArray(config.translationRoutes) && config.translationRoutes.every((route) => {
+        if (!route || typeof route !== "object") return false
+        const item = route as Record<string, unknown>
+        return (
+          (item.languageCode === "ru" || item.languageCode === "kk" || item.languageCode === "en") &&
+          typeof item.name === "string" &&
+          typeof item.transmitterName === "string" &&
+          (item.rfChannel === null || typeof item.rfChannel === "string") &&
+          typeof item.outputId === "string" &&
+          typeof item.isEnabled === "boolean"
+        )
+      })
+    ))
   )
 }
 

@@ -1,5 +1,12 @@
 import type { EntityId } from "./entity"
 
+export type AudioLanguage = "ru" | "kk" | "en";
+
+export interface ScenarioAudioTrack {
+  languageCode: AudioLanguage
+  audioFileId: EntityId
+}
+
 export interface ScenarioStep {
   id: string
   roomId: EntityId
@@ -11,6 +18,8 @@ export interface ScenarioStep {
   translationAudioFileId: EntityId | null
   translationFile: string
   translationDuration: number
+  primaryLanguage: AudioLanguage | null
+  audioTracks: ScenarioAudioTrack[]
   videoFileId: EntityId | null
   videoName: string
   mediaHostId: EntityId | null

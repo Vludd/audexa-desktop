@@ -1,4 +1,4 @@
-import type { AudioFile, Room, Scenario, ScenarioStep } from "@/types"
+import type { AudioFile, Room, Scenario, ScenarioStep, AudioLanguage, ScenarioAudioTrack } from "@/types"
 import type { VideoFile } from "@/api/video"
 import type { MediaHost } from "@/api/mediaHosts"
 import { apiRequest } from "@/api/client"
@@ -14,6 +14,8 @@ interface BackendScenarioStep {
   mediaHostId: string | null
   displayKey: string | null
   videoAudioMode: "Muted" | "HostOutput" | "RoomOutput" | null
+  primaryLanguage?: AudioLanguage | null
+  audioTracks?: Array<{ languageCode: AudioLanguage; audioFileId: string }>
 }
 
 interface BackendScenario {
@@ -45,6 +47,8 @@ interface ScenarioPayload {
     mediaHostId: string | null
     displayKey: string | null
     videoAudioMode: "Muted" | "HostOutput" | "RoomOutput" | null
+    primaryLanguage: AudioLanguage | null
+    audioTracks: ScenarioAudioTrack[]
   }>
 }
 
@@ -101,6 +105,8 @@ function mapScenario(
           mediaHostName: mediaHost?.name ?? "",
           displayKey: step.displayKey ?? null,
           videoAudioMode: step.videoAudioMode ?? (step.videoFileId ? "Muted" : null),
+          primaryLanguage: step.primaryLanguage ?? null,
+          audioTracks: step.audioTracks ?? [],
         }
       }),
   }
@@ -123,6 +129,8 @@ function toPayload(scenario: Scenario): ScenarioPayload {
       mediaHostId: step.mediaHostId ?? null,
       displayKey: step.displayKey ?? null,
       videoAudioMode: step.videoFileId ? (step.videoAudioMode ?? "Muted") : null,
+      primaryLanguage: step.primaryLanguage ?? null,
+      audioTracks: step.audioTracks ?? [],
     })),
   }
 }

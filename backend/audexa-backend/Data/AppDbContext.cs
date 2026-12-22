@@ -24,6 +24,10 @@ public class AppDbContext : DbContext
 
     public DbSet<ScenarioStep> ScenarioSteps => Set<ScenarioStep>();
 
+    public DbSet<ScenarioStepAudioTrack> ScenarioStepAudioTracks => Set<ScenarioStepAudioTrack>();
+
+    public DbSet<TranslationRoute> TranslationRoutes => Set<TranslationRoute>();
+
     public DbSet<Schedule> Schedules => Set<Schedule>();
 
     public DbSet<MediaHost> MediaHosts => Set<MediaHost>();
@@ -77,6 +81,24 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<AudioConfiguration>()
             .HasKey(x => x.Id);
+
+        modelBuilder.Entity<AudioConfiguration>()
+            .HasMany(x => x.TranslationRoutes)
+            .WithOne(x => x.AudioConfiguration)
+            .HasForeignKey(x => x.AudioConfigurationId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TranslationRoute>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.LanguageCode).IsRequired().HasMaxLength(8);
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(100);
+            entity.Property(x => x.TransmitterName).IsRequired().HasMaxLength(100);
+            entity.Property(x => x.RfChannel).HasMaxLength(32);
+            entity.Property(x => x.OutputId).IsRequired().HasMaxLength(128);
+            entity.HasIndex(x => new { x.AudioConfigurationId, x.LanguageCode }).IsUnique();
+            entity.HasIndex(x => new { x.AudioConfigurationId, x.OutputId }).IsUnique();
+        });
 
         modelBuilder.Entity<AudioConfiguration>()
             .HasMany(x => x.Mappings)
@@ -198,6 +220,24 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ScenarioStep>()
             .Property(x => x.VideoAudioMode).HasMaxLength(32);
 
+
+        modelBuilder.Entity<ScenarioStep>()
+            .Property(x => x.PrimaryLanguage).HasMaxLength(8);
+
+        modelBuilder.Entity<ScenarioStep>()
+            .HasMany(x => x.AudioTracks)
+            .WithOne(x => x.ScenarioStep)
+            .HasForeignKey(x => x.ScenarioStepId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ScenarioStepAudioTrack>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.LanguageCode).IsRequired().HasMaxLength(8);
+            entity.HasIndex(x => new { x.ScenarioStepId, x.LanguageCode }).IsUnique();
+            entity.HasOne(x => x.AudioFile).WithMany()
+                .HasForeignKey(x => x.AudioFileId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<ScenarioStep>()
             .Property(x => x.DelayMs)

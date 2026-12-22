@@ -192,6 +192,7 @@ export function AudioSystemProvider({ children }: { children: ReactNode }) {
         // device into a newly selected device.
         mappings: sameDevice ? (config?.mappings ?? []) : [],
         translationOutputId: sameDevice ? (config?.translationOutputId ?? null) : null,
+        translationRoutes: sameDevice ? (config?.translationRoutes ?? []) : [],
       }
 
       return saveConfig(nextConfig)
