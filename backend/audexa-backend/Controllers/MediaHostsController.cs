@@ -16,11 +16,72 @@ public sealed class MediaHostsController(
     VideoFileService videoFiles,
     MediaHostPairingService pairingService,
     IHubContext<MediaHostHub> agentHub,
-    IHubContext<MediaHostsUiHub> uiHub) : ControllerBase
+    IHubContext<MediaHostsUiHub> uiHub,
+    DisplayPreviewRequestRegistry displayPreviews) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken ct) =>
         Ok(await registry.GetAllAsync(ct));
+
+    [HttpPost("{hostId:guid}/displays/previews")]
+    public async Task<IActionResult> CaptureDisplayPreviews(
+        Guid hostId,
+        [FromBody] DisplayPreviewRequest request,
+        CancellationToken ct)
+    {
+        var hosts = await registry.GetAllAsync(ct);
+        var host = hosts.SingleOrDefault(x => x.Id == hostId);
+        if (host is null)
+            return NotFound(new { message = "Media Host was not found." });
+        if (!string.Equals(host.Status, "Online", StringComparison.OrdinalIgnoreCase))
+            return Conflict(new { message = "Media Host is offline." });
+
+        var requestedKeys = request.DisplayKeys is { Count: > 0 }
+            ? request.DisplayKeys.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+            : host.Displays.Select(x => x.DisplayKey).ToArray();
+
+        if (requestedKeys.Length == 0 || requestedKeys.Length > 32)
+            return BadRequest(new { message = "Select between 1 and 32 available displays." });
+
+        var availableKeys = host.Displays.Select(x => x.DisplayKey)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (requestedKeys.Any(x => !availableKeys.Contains(x)))
+            return BadRequest(new { message = "The request contains an unavailable display." });
+
+        var requestId = Guid.NewGuid();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        var responseTask = displayPreviews.WaitAsync(requestId, hostId, timeout.Token);
+
+        try
+        {
+            await agentHub.Clients.Group($"media-host:{hostId:D}")
+                .SendAsync("CaptureDisplayPreviews", requestId, requestedKeys, ct);
+
+            var results = await responseTask;
+            var response = results.Select(result => new DisplayPreviewResponse(
+                result.DisplayKey,
+                string.IsNullOrWhiteSpace(result.ImageBase64)
+                    ? null
+                    : $"data:image/jpeg;base64,{result.ImageBase64}",
+                result.Error)).ToArray();
+            return Ok(response);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return StatusCode(StatusCodes.Status504GatewayTimeout,
+                new { message = "Media Agent did not return display previews in time." });
+        }
+        catch (Exception)
+        {
+            timeout.Cancel();
+            try { await responseTask; }
+            catch (OperationCanceledException) { }
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "Could not request display previews from Media Agent." });
+        }
+    }
 
     [HttpPut("{hostId:guid}/displays/selection")]
     public async Task<IActionResult> UpdateDisplaySelection(

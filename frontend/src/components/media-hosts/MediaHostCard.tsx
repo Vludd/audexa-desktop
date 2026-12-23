@@ -6,9 +6,11 @@ import {
   Trash2,
   Unlink,
   X,
+  Camera,
+  RefreshCw,
 } from "lucide-react"
 
-import type { MediaHost } from "@/api/mediaHosts"
+import { mediaHostsApi, type MediaHost } from "@/api/mediaHosts"
 import DisplayCard from "@/components/media-hosts/DisplayCard"
 import MediaHostDetails from "@/components/media-hosts/MediaHostDetails"
 import MediaHostStatus from "@/components/media-hosts/MediaHostStatus"
@@ -41,6 +43,10 @@ export default function MediaHostCard({
   const [actionError, setActionError] = useState("")
   const [displayError, setDisplayError] = useState("")
   const [savingDisplays, setSavingDisplays] = useState(false)
+  const [previewsOpen, setPreviewsOpen] = useState(false)
+  const [loadingPreviews, setLoadingPreviews] = useState(false)
+  const [displayPreviews, setDisplayPreviews] = useState<Record<string, { url: string | null; error: string | null }>>({})
+  const [previewError, setPreviewError] = useState("")
   const selectedDisplayKeys = host.displays
     .filter((display) => display.isSelected)
     .map((display) => display.displayKey)
@@ -120,6 +126,28 @@ export default function MediaHostCard({
       keys: nextKeys,
     })
     setDisplayError("")
+  }
+
+  const loadDisplayPreviews = async () => {
+    setPreviewsOpen(true)
+    setLoadingPreviews(true)
+    setPreviewError("")
+    try {
+      const previews = await mediaHostsApi.captureDisplayPreviews(
+        host.id,
+        host.displays.map((display) => display.displayKey),
+      )
+      setDisplayPreviews(Object.fromEntries(previews.map((preview) => [
+        preview.displayKey,
+        { url: preview.imageDataUrl, error: preview.error },
+      ])))
+    } catch (error) {
+      setPreviewError(
+        error instanceof Error ? error.message : t("mediaHosts.previewLoadFailed"),
+      )
+    } finally {
+      setLoadingPreviews(false)
+    }
   }
 
   const saveDisplaySelection = async () => {
@@ -247,9 +275,20 @@ export default function MediaHostCard({
               {t("mediaHosts.displaySelectionHint")}
             </p>
           </div>
-          <span className="text-[11px] tabular-nums text-muted-foreground">
-            {displaySelection.length} / {host.displays.length} {t("mediaHosts.selectedCount")}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] tabular-nums text-muted-foreground">
+              {displaySelection.length} / {host.displays.length} {t("mediaHosts.selectedCount")}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void loadDisplayPreviews()}
+              disabled={loadingPreviews || disabled || host.status.toLowerCase() !== "online" || host.displays.length === 0}
+            >
+              {loadingPreviews ? <RefreshCw className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
+              {previewsOpen ? t("mediaHosts.refreshPreviews") : t("mediaHosts.loadPreviews")}
+            </Button>
+          </div>
         </div>
         {host.displays.length === 0 ? (
           <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
@@ -264,12 +303,14 @@ export default function MediaHostCard({
                 selected={displaySelection.includes(display.displayKey)}
                 onSelectedChange={toggleDisplay}
                 disabled={disabled || host.status.toLowerCase() !== "online" || savingDisplays}
+                previewUrl={displayPreviews[display.displayKey]?.url}
+                previewError={displayPreviews[display.displayKey]?.error}
               />
             ))}
           </div>
         )}
-        {displayError && (
-          <p className="mt-2 text-xs text-destructive">{displayError}</p>
+        {(displayError || previewError) && (
+          <p className="mt-2 text-xs text-destructive">{displayError || previewError}</p>
         )}
         {host.displays.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

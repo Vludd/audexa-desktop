@@ -12,6 +12,12 @@ export interface DisplayDevice {
   isSelected: boolean
 }
 
+export interface DisplayPreview {
+  displayKey: string
+  imageDataUrl: string | null
+  error: string | null
+}
+
 export interface MediaHost {
   id: string
   name: string
@@ -35,6 +41,11 @@ export const mediaHostsApi = {
     apiRequest<MediaHostPairingCreated>("/api/media-hosts/pairings", {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+  captureDisplayPreviews: (hostId: string, displayKeys: string[]) =>
+    apiRequest<DisplayPreview[]>(`/api/media-hosts/${hostId}/displays/previews`, {
+      method: "POST",
+      body: JSON.stringify({ displayKeys }),
     }),
   updateDisplaySelection: (hostId: string, displayKeys: string[]) =>
     apiRequest<void>(`/api/media-hosts/${hostId}/displays/selection`, {

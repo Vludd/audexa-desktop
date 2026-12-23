@@ -1,4 +1,6 @@
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Windows.Forms;
 using LibVLCSharp.WinForms;
 using Microsoft.Extensions.Logging;
@@ -82,6 +84,47 @@ public sealed class DisplayWindowManager
             _ = GetOrCreate(screen.DeviceName, screen);
 
         EnsureWatchdog();
+    }
+
+    /// <summary>Captures a single display without including Audexa's own fullscreen output window.</summary>
+    public byte[] CapturePreview(string displayKey)
+    {
+        var screen = Screen.AllScreens.FirstOrDefault(candidate =>
+            string.Equals(candidate.DeviceName, displayKey, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("Display is no longer available.");
+
+        _windows.TryGetValue(displayKey, out var outputWindow);
+        outputWindow?.HideForCapture();
+
+        try
+        {
+            var bounds = screen.Bounds;
+            using var source = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb);
+            using (var graphics = Graphics.FromImage(source))
+                graphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
+
+            const int maxWidth = 640;
+            var scale = Math.Min(1d, (double)maxWidth / source.Width);
+            var width = Math.Max(1, (int)Math.Round(source.Width * scale));
+            var height = Math.Max(1, (int)Math.Round(source.Height * scale));
+            using var thumbnail = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+            using (var graphics = Graphics.FromImage(thumbnail))
+            {
+                graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                graphics.DrawImage(source, 0, 0, width, height);
+            }
+
+            using var stream = new MemoryStream();
+            var jpeg = ImageCodecInfo.GetImageEncoders().First(codec => codec.MimeType == "image/jpeg");
+            using var parameters = new EncoderParameters(1);
+            parameters.Param[0] = new EncoderParameter(Encoder.Quality, 72L);
+            thumbnail.Save(stream, jpeg, parameters);
+            return stream.ToArray();
+        }
+        finally
+        {
+            outputWindow?.RestoreAfterCapture();
+        }
     }
 
     /// <summary>Closes an output window under manager control and removes its watchdog target.</summary>
@@ -204,6 +247,18 @@ public sealed class DisplayWindowManager
         }
 
         /// <summary>Restores visibility/topmost without repeatedly stealing foreground focus.</summary>
+        public void HideForCapture()
+        {
+            if (!_disposed && !_form.IsDisposed && _form.Visible)
+                _form.Hide();
+        }
+
+        public void RestoreAfterCapture()
+        {
+            if (!_disposed && !_form.IsDisposed)
+                EnsureVisible();
+        }
+
         public void EnsureVisible()
         {
             if (_disposed || _form.IsDisposed)

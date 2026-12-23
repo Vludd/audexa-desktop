@@ -1,4 +1,4 @@
-using audexa_backend.Data;
+﻿using audexa_backend.Data;
 using audexa_backend.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
@@ -63,6 +63,8 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSignalR(options =>
 {
     options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    // On-demand display previews are JPEG payloads returned by authenticated Media Agents.
+    options.MaximumReceiveMessageSize = 8 * 1024 * 1024;
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -94,6 +96,7 @@ builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<MediaHostRegistry>();
 builder.Services.AddScoped<MediaHostPairingService>();
 builder.Services.AddSingleton<PlaybackCommandRegistry>();
+builder.Services.AddSingleton<DisplayPreviewRequestRegistry>();
 builder.Services.AddSingleton<MediaPlaybackStateRegistry>();
 builder.Services.AddSingleton<MediaScenarioPlaybackService>();
 builder.Services.AddHostedService<MediaHostPresenceService>();

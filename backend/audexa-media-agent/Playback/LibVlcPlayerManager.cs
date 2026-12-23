@@ -62,6 +62,9 @@ public sealed class LibVlcPlayerManager : IAsyncDisposable
     public Task SetMuteAsync(string displayKey, bool muted, CancellationToken ct) =>
         _uiThread.InvokeAsync(() => GetPlayer(displayKey).MediaPlayer.Mute = muted, ct);
 
+    public Task<byte[]> CaptureDisplayPreviewAsync(string displayKey, CancellationToken ct) =>
+        _uiThread.InvokeAsync(() => _windowManager.CapturePreview(displayKey), ct);
+
     public Task<IReadOnlyList<PlaybackStateReport>> GetStatesAsync(CancellationToken ct) =>
         _uiThread.InvokeAsync<IReadOnlyList<PlaybackStateReport>>(() => _players.Select(pair =>
         {
