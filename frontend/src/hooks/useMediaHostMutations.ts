@@ -17,6 +17,12 @@ export function useMediaHostMutations() {
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: MEDIA_HOSTS_QUERY_KEY }),
   })
+  const displaySelectionMutation = useMutation({
+    mutationFn: ({ hostId, displayKeys }: { hostId: string; displayKeys: string[] }) =>
+      mediaHostsApi.updateDisplaySelection(hostId, displayKeys),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: MEDIA_HOSTS_QUERY_KEY }),
+  })
   const deleteMutation = useMutation({
     mutationFn: mediaHostsApi.deleteRecord,
     onSuccess: () =>
@@ -28,7 +34,9 @@ export function useMediaHostMutations() {
       (renameMutation.isPending &&
         renameMutation.variables?.hostId === hostId) ||
       (revokeMutation.isPending && revokeMutation.variables === hostId) ||
-      (deleteMutation.isPending && deleteMutation.variables === hostId)
+      (deleteMutation.isPending && deleteMutation.variables === hostId) ||
+      (displaySelectionMutation.isPending &&
+        displaySelectionMutation.variables?.hostId === hostId)
     )
   }
 
@@ -37,6 +45,8 @@ export function useMediaHostMutations() {
       renameMutation.mutateAsync({ hostId, name }),
     revokeHost: (hostId: string) => revokeMutation.mutateAsync(hostId),
     deleteHost: (hostId: string) => deleteMutation.mutateAsync(hostId),
+    updateDisplaySelection: (hostId: string, displayKeys: string[]) =>
+      displaySelectionMutation.mutateAsync({ hostId, displayKeys }),
     isHostBusy,
   }
 }

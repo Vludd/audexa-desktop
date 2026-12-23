@@ -50,7 +50,7 @@ public sealed class LibVlcPlayerManager : IAsyncDisposable
         }, ct);
 
     public Task CloseAsync(string displayKey, CancellationToken ct) =>
-        _uiThread.InvokeAsync(() => CloseCore(displayKey), ct);
+        _uiThread.InvokeAsync(() => ClosePlayerCore(displayKey), ct);
 
 
     public Task SeekAsync(string displayKey, long positionMs, CancellationToken ct) =>
@@ -78,7 +78,38 @@ public sealed class LibVlcPlayerManager : IAsyncDisposable
                 Math.Clamp(player.Volume, 0, 200), player.Mute, null);
         }).ToArray(), ct);
 
-    /// <summary>Closes output sessions for displays that are no longer present.</summary>
+    /// <summary>Applies the backend selection: selected displays get persistent black windows; others are closed.</summary>
+    public Task ApplyDisplaySelectionAsync(
+        IReadOnlyCollection<string> selectedDisplayKeys,
+        CancellationToken ct) =>
+        _uiThread.InvokeAsync(() =>
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var selected = new HashSet<string>(
+                selectedDisplayKeys,
+                StringComparer.OrdinalIgnoreCase);
+
+            foreach (var displayKey in _players.Keys
+                         .Where(key => !selected.Contains(key))
+                         .ToArray())
+            {
+                ClosePlayerCore(displayKey);
+            }
+
+            var selectedScreens = Screen.AllScreens
+                .Where(screen => selected.Contains(screen.DeviceName))
+                .ToArray();
+
+            _windowManager.ReconcileSelectedDisplays(selectedScreens);
+
+            _logger.LogInformation(
+                "Applied display selection. Selected: {SelectedCount}; available and active: {ActiveCount}",
+                selected.Count,
+                selectedScreens.Length);
+        }, ct);
+
+    /// <summary>Closes player sessions for displays that are no longer physically present.</summary>
     public Task ReconcileDisplaysAsync(
         IReadOnlyCollection<string> availableDisplayKeys,
         CancellationToken ct) =>
@@ -94,18 +125,19 @@ public sealed class LibVlcPlayerManager : IAsyncDisposable
                          .Where(key => !available.Contains(key))
                          .ToArray())
             {
-                CloseCore(displayKey);
+                ClosePlayerCore(displayKey);
             }
 
-            var availableScreens = Screen.AllScreens
-                .Where(screen => available.Contains(screen.DeviceName))
-                .ToArray();
-
-            _windowManager.ReconcileDisplays(availableScreens);
+            foreach (var displayKey in _windowManager.DisplayKeys
+                         .Where(key => !available.Contains(key))
+                         .ToArray())
+            {
+                _windowManager.Close(displayKey);
+            }
 
             _logger.LogInformation(
-                "Reconciled display output windows. Available displays: {Count}",
-                availableScreens.Length);
+                "Reconciled physical displays. Available: {Count}",
+                available.Count);
         }, ct);
 
     private void PlayCore(string displayKey, string filePath, bool? muted, int? volume)
@@ -119,9 +151,8 @@ public sealed class LibVlcPlayerManager : IAsyncDisposable
             throw new FileNotFoundException("Media file was not found on this Media Host.", fullPath);
 
         var screen = Screen.AllScreens.FirstOrDefault(x =>
-            string.Equals(x.DeviceName, displayKey, StringComparison.OrdinalIgnoreCase));
-        if (screen is null)
-            throw new InvalidOperationException($"Display '{displayKey}' is not currently available.");
+            string.Equals(x.DeviceName, displayKey, StringComparison.OrdinalIgnoreCase)) 
+            ?? throw new InvalidOperationException($"Display '{displayKey}' is not currently available.");
 
         if (!_players.TryGetValue(displayKey, out var session))
         {
@@ -156,6 +187,12 @@ public sealed class LibVlcPlayerManager : IAsyncDisposable
 
     private void CloseCore(string displayKey)
     {
+        ClosePlayerCore(displayKey);
+        _windowManager.Close(displayKey);
+    }
+
+    private void ClosePlayerCore(string displayKey)
+    {
         if (!_players.Remove(displayKey, out var session))
             return;
 
@@ -164,8 +201,7 @@ public sealed class LibVlcPlayerManager : IAsyncDisposable
         session.View.MediaPlayer = null;
         session.Media?.Dispose();
         session.MediaPlayer.Dispose();
-        _windowManager.Close(displayKey);
-        _logger.LogInformation("Closed playback session for {DisplayKey}", displayKey);
+        _logger.LogInformation("Closed playback session for {DisplayKey}; output window remains available", displayKey);
     }
 
     public async ValueTask DisposeAsync()

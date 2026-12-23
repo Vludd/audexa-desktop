@@ -1,4 +1,4 @@
-using audexa_backend.DTOs;
+﻿using audexa_backend.DTOs;
 using audexa_backend.Hubs;
 using audexa_backend.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +21,29 @@ public sealed class MediaHostsController(
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken ct) =>
         Ok(await registry.GetAllAsync(ct));
+
+    [HttpPut("{hostId:guid}/displays/selection")]
+    public async Task<IActionResult> UpdateDisplaySelection(
+        Guid hostId,
+        [FromBody] UpdateDisplaySelectionDto request,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (!await registry.UpdateDisplaySelectionAsync(hostId, request.DisplayKeys, ct))
+                return NotFound();
+
+            var selectedDisplayKeys = await registry.GetSelectedDisplayKeysAsync(hostId, ct);
+            await agentHub.Clients.Group($"media-host:{hostId:D}")
+                .SendAsync("DisplaySelectionUpdated", selectedDisplayKeys, ct);
+            await uiHub.Clients.All.SendAsync("MediaHostDisplaysUpdated", hostId, ct);
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 
     [HttpGet("pairings")]
     public async Task<IActionResult> GetPairings(CancellationToken ct) =>

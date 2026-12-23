@@ -1,4 +1,4 @@
-using audexa_backend.DTOs;
+﻿using audexa_backend.DTOs;
 using audexa_backend.Services;
 using Microsoft.AspNetCore.SignalR;
 
@@ -54,6 +54,13 @@ public sealed class MediaHostHub(
             "MediaHostUpdated",
             host.Id,
             "Online",
+            Context.ConnectionAborted);
+
+        var selectedDisplayKeys = await registry.GetSelectedDisplayKeysAsync(
+            host.Id, Context.ConnectionAborted);
+        await Clients.Caller.SendAsync(
+            "DisplaySelectionUpdated",
+            selectedDisplayKeys,
             Context.ConnectionAborted);
     }
 

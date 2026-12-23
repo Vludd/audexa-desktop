@@ -35,6 +35,9 @@ public sealed class MediaAgentWorker : BackgroundService
     private HubConnection? _connection;
     private string? _connectedBackendUrl;
     private IReadOnlyList<MediaDisplayDto> _lastDisplays = Array.Empty<MediaDisplayDto>();
+    private readonly object _displaySelectionLock = new();
+    private HashSet<string> _selectedDisplayKeys = new(StringComparer.OrdinalIgnoreCase);
+    private bool _displaySelectionReceived;
 
     private Guid _hostId;
     private volatile bool _revoked;
@@ -303,6 +306,24 @@ public sealed class MediaAgentWorker : BackgroundService
             await HandlePlaybackCommandAsync(command, stoppingToken);
         });
 
+        connection.On<string[]>("DisplaySelectionUpdated", async displayKeys =>
+        {
+            var selected = new HashSet<string>(
+                displayKeys ?? Array.Empty<string>(),
+                StringComparer.OrdinalIgnoreCase);
+            lock (_displaySelectionLock)
+            {
+                _selectedDisplayKeys = selected;
+                _displaySelectionReceived = true;
+            }
+
+            _logger.LogInformation(
+                "Received display selection from Backend: {Count} display(s).",
+                selected.Count);
+
+            await _playerManager.ApplyDisplaySelectionAsync(selected, stoppingToken);
+        });
+
         connection.On("MediaHostRevoked", () =>
         {
             _revoked = true;
@@ -508,6 +529,29 @@ public sealed class MediaAgentWorker : BackgroundService
         _logger.LogInformation(
             "Received playback command {CommandId}: {Action} on {DisplayKey}",
             command.CommandId, command.Action, command.DisplayKey);
+
+        if (command.Action.Equals("play", StringComparison.OrdinalIgnoreCase))
+        {
+            bool allowed;
+            bool selectionReceived;
+            lock (_displaySelectionLock)
+            {
+                selectionReceived = _displaySelectionReceived;
+                allowed = _selectedDisplayKeys.Contains(command.DisplayKey);
+            }
+
+            if (!selectionReceived || !allowed)
+            {
+                await TryReportPlaybackCommandResultAsync(
+                    command.CommandId,
+                    "Failed",
+                    selectionReceived
+                        ? $"Display '{command.DisplayKey}' is not selected for playback."
+                        : "Display selection has not been received from Backend yet.",
+                    reportingToken);
+                return;
+            }
+        }
 
         await TryReportPlaybackCommandResultAsync(
             command.CommandId, "Accepted", null, reportingToken);

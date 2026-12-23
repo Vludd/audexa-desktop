@@ -22,6 +22,7 @@ interface Props {
   onRename: (hostId: string, name: string) => Promise<void>
   onRevoke: (hostId: string) => Promise<void>
   onDelete: (hostId: string) => Promise<void>
+  onUpdateDisplaySelection: (hostId: string, displayKeys: string[]) => Promise<void>
   disabled?: boolean
 }
 
@@ -31,12 +32,32 @@ export default function MediaHostCard({
   onRename,
   onRevoke,
   onDelete,
+  onUpdateDisplaySelection,
   disabled = false,
 }: Props) {
   const unpaired = host.status.toLowerCase() === "disabled"
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(host.name)
   const [actionError, setActionError] = useState("")
+  const [displayError, setDisplayError] = useState("")
+  const [savingDisplays, setSavingDisplays] = useState(false)
+  const selectedDisplayKeys = host.displays
+    .filter((display) => display.isSelected)
+    .map((display) => display.displayKey)
+  const selectedSignature = selectedDisplayKeys.join("\\0")
+  const [displayDraft, setDisplayDraft] = useState<{
+    hostId: string
+    baseSignature: string
+    keys: string[]
+  } | null>(null)
+  const displaySelection =
+    displayDraft?.hostId === host.id &&
+    displayDraft.baseSignature === selectedSignature
+      ? displayDraft.keys
+      : selectedDisplayKeys
+  const selectionChanged =
+    displaySelection.length !== selectedDisplayKeys.length ||
+    displaySelection.some((key) => !selectedDisplayKeys.includes(key))
 
   const saveName = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -85,6 +106,35 @@ export default function MediaHostCard({
           ? error.message
           : t("mediaHosts.actions.actionError"),
       )
+    }
+  }
+
+  const toggleDisplay = (displayKey: string, checked: boolean) => {
+    const nextKeys = checked
+      ? [...displaySelection, displayKey]
+      : displaySelection.filter((key) => key !== displayKey)
+
+    setDisplayDraft({
+      hostId: host.id,
+      baseSignature: selectedSignature,
+      keys: nextKeys,
+    })
+    setDisplayError("")
+  }
+
+  const saveDisplaySelection = async () => {
+    setSavingDisplays(true)
+    setDisplayError("")
+    try {
+      await onUpdateDisplaySelection(host.id, displaySelection)
+    } catch (error) {
+      setDisplayError(
+        error instanceof Error
+          ? error.message
+          : t("mediaHosts.actions.actionError"),
+      )
+    } finally {
+      setSavingDisplays(false)
     }
   }
 
@@ -190,10 +240,15 @@ export default function MediaHostCard({
       )}
 
       <div className="border-t bg-muted/20 px-4 py-3">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-xs font-semibold">{t("mediaHosts.displays")}</p>
-          <span className="text-[11px] text-muted-foreground">
-            {host.displays.length}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold">{t("mediaHosts.displays")}</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {t("mediaHosts.displaySelectionHint")}
+            </p>
+          </div>
+          <span className="text-[11px] tabular-nums text-muted-foreground">
+            {displaySelection.length} / {host.displays.length} {t("mediaHosts.selectedCount")}
           </span>
         </div>
         {host.displays.length === 0 ? (
@@ -204,10 +259,30 @@ export default function MediaHostCard({
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
             {host.displays.map((display) => (
               <DisplayCard
-                key={display.id}
+                key={display.displayKey}
                 display={display}
+                selected={displaySelection.includes(display.displayKey)}
+                onSelectedChange={toggleDisplay}
+                disabled={disabled || host.status.toLowerCase() !== "online" || savingDisplays}
               />
             ))}
+          </div>
+        )}
+        {displayError && (
+          <p className="mt-2 text-xs text-destructive">{displayError}</p>
+        )}
+        {host.displays.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-muted-foreground">
+              {t("mediaHosts.displaySelectionApplyHint")}
+            </p>
+            <Button
+              size="sm"
+              onClick={() => void saveDisplaySelection()}
+              disabled={!selectionChanged || savingDisplays || disabled || host.status.toLowerCase() !== "online"}
+            >
+              {savingDisplays ? t("mediaHosts.savingSelection") : t("mediaHosts.saveSelection")}
+            </Button>
           </div>
         )}
       </div>

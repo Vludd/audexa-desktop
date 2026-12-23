@@ -12,5 +12,6 @@ public class DisplayDevice
     public int Height { get; set; }
     public int RefreshRate { get; set; }
     public bool IsPrimary { get; set; }
+    public bool IsSelected { get; set; }
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
