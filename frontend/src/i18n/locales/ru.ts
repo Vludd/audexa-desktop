@@ -892,6 +892,7 @@ export const ru = {
       startingInstall: "Запускаем установщик. Audexa закроется и откроется после обновления.",
       lastChecked: "Последняя проверка: {time}",
       notChecked: "Проверка ещё не выполнялась",
+      releaseNotes: "Что нового в этой версии",
     },
     sections: {
       general: {

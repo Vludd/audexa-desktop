@@ -15,10 +15,22 @@ public sealed partial class UpdatesController : ControllerBase
     private const string ReleaseBaseUrl =
         "https://github.com/Vludd/audexa-desktop/releases/download/";
 
-    private static readonly HttpClient HttpClient = new()
+    private const string ReleasesApiUrl =
+        "https://api.github.com/repos/Vludd/audexa-desktop/releases?per_page=100";
+
+    private static readonly HttpClient HttpClient = CreateHttpClient();
+    private static readonly SemaphoreSlim ReleaseNotesLock = new(1, 1);
+    private static string? cachedReleaseNotes;
+    private static string? cachedReleaseNotesKey;
+    private static DateTimeOffset releaseNotesCacheExpiresAt;
+
+    private static HttpClient CreateHttpClient()
     {
-        Timeout = TimeSpan.FromSeconds(15),
-    };
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Audexa-Updater/1.0");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
 
     [GeneratedRegex("^[a-fA-F0-9]{64}$", RegexOptions.CultureInvariant)]
     private static partial Regex Sha256Regex();
@@ -60,15 +72,15 @@ public sealed partial class UpdatesController : ControllerBase
         {
             return Problem(
                 statusCode: StatusCodes.Status502BadGateway,
-                title: "Не удалось получить информацию об обновлении.",
-                detail: "Проверьте подключение к интернету и повторите попытку.");
+                title: "Could not retrieve update information.",
+                detail: "Check your internet connection and try again.");
         }
 
         if (!IsValidManifest(manifest, out var latestVersion))
         {
             return Problem(
                 statusCode: StatusCodes.Status502BadGateway,
-                title: "Некорректный манифест обновления.");
+                title: "Invalid update manifest.");
         }
 
         var currentVersionText = GetCurrentVersion();
@@ -77,21 +89,143 @@ public sealed partial class UpdatesController : ControllerBase
         {
             return Problem(
                 statusCode: StatusCodes.Status500InternalServerError,
-                title: "Не удалось определить текущую версию Audexa.");
+                title: "Could not determine the current Audexa version.");
         }
 
-        // IsValidManifest гарантирует, что обязательные поля не пусты.
         var packageUrl = manifest!.PackageUrl!;
         var sha256 = manifest.Sha256!;
+
+        var releaseNotes = await GetReleaseNotesAsync(
+            currentVersion,
+            latestVersion,
+            manifest.ReleaseNotes ?? string.Empty,
+            cancellationToken);
 
         return Ok(new UpdateCheckResponse(
             CurrentVersion: currentVersionText,
             LatestVersion: manifest.Version!,
             UpdateAvailable: latestVersion > currentVersion,
-            ReleaseNotes: manifest.ReleaseNotes ?? string.Empty,
+            ReleaseNotes: releaseNotes,
             PackageUrl: packageUrl,
             Sha256: sha256.ToLowerInvariant()));
     }
+
+
+    private static async Task<string> GetReleaseNotesAsync(
+        Version currentVersion,
+        Version latestVersion,
+        string fallback,
+        CancellationToken cancellationToken)
+    {
+        var cacheKey = $"{currentVersion}|{latestVersion}";
+
+        await ReleaseNotesLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (cachedReleaseNotes is not null &&
+                cachedReleaseNotesKey == cacheKey &&
+                DateTimeOffset.UtcNow < releaseNotesCacheExpiresAt)
+            {
+                return cachedReleaseNotes;
+            }
+
+            try
+            {
+                using var response = await HttpClient.GetAsync(
+                    ReleasesApiUrl,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    cancellationToken);
+                response.EnsureSuccessStatusCode();
+
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                var releases = await JsonSerializer.DeserializeAsync<List<GitHubRelease>>(
+                    stream,
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web),
+                    cancellationToken);
+
+                var notes = (releases ?? [])
+                    .Where(release =>
+                        !release.Draft &&
+                        !release.Prerelease &&
+                        TryParseTag(release.TagName, out var version) &&
+                        version > currentVersion &&
+                        version <= latestVersion)
+                    .Select(release => new
+                    {
+                        Release = release,
+                        Version = ParseTag(release.TagName)
+                    })
+                    .OrderBy(item => item.Version)
+                    .Select(item =>
+                    {
+                        var body = string.IsNullOrWhiteSpace(item.Release.Body)
+                            ? "No detailed change description is available."
+                            : item.Release.Body.Trim();
+
+                        return $"## Audexa {item.Release.TagName}\\n" +
+                               (item.Release.PublishedAt is not null
+                                   ? $"_{item.Release.PublishedAt.Value:yyyy-MM-dd}_\\n\\n"
+                                   : "\\n") +
+                               body +
+                               (string.IsNullOrWhiteSpace(item.Release.HtmlUrl)
+                                   ? string.Empty
+                                   : $"\\n\\n[GitHub Release]({item.Release.HtmlUrl})");
+                    });
+
+                var result = string.Join("\\n\\n---\\n\\n", notes);
+                if (string.IsNullOrWhiteSpace(result))
+                    result = fallback;
+
+                cachedReleaseNotes = result;
+                cachedReleaseNotesKey = cacheKey;
+                releaseNotesCacheExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
+                return result;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (
+                ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                // Release notes are supplemental: update checks must still work
+                // when GitHub's Releases API is temporarily unavailable.
+                return fallback;
+            }
+        }
+        finally
+        {
+            ReleaseNotesLock.Release();
+        }
+    }
+
+    private static bool TryParseTag(string? tag, out Version version)
+    {
+        if (!string.IsNullOrWhiteSpace(tag) &&
+            Version.TryParse(tag.Trim().TrimStart('v', 'V'), out var parsedVersion) &&
+            parsedVersion is not null)
+        {
+            version = parsedVersion;
+            return true;
+        }
+
+        version = new Version(0, 0, 0);
+        return false;
+    }
+
+    private static Version ParseTag(string? tag)
+    {
+        TryParseTag(tag, out var version);
+        return version;
+    }
+
+    private sealed record GitHubRelease(
+        string? TagName,
+        string? Body,
+        string? HtmlUrl,
+        DateTimeOffset? PublishedAt,
+        bool Draft,
+        bool Prerelease);
 
     private static bool IsValidManifest(
         ReleaseManifest? manifest,

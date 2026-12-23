@@ -237,7 +237,7 @@ jobs:
             version      = $Version
             packageUrl   = "https://github.com/$env:REPOSITORY/releases/download/$Tag/$ArchiveName"
             sha256       = $Hash
-            releaseNotes = "See the GitHub release notes."
+            releaseNotes = ""
           }
 
           $Manifest |
