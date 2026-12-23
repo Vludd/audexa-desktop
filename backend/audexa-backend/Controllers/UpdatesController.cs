@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 
@@ -159,20 +160,30 @@ public sealed partial class UpdatesController : ControllerBase
                     .Select(item =>
                     {
                         var body = string.IsNullOrWhiteSpace(item.Release.Body)
-                            ? "No detailed change description is available."
+                            ? "Подробное описание изменений отсутствует."
                             : item.Release.Body.Trim();
 
-                        return $"## Audexa {item.Release.TagName}\\n" +
+                        // The workflow may already include the release title in its body.
+                        // The aggregator adds its own version heading, so remove a duplicate.
+                        var duplicateTitlePattern =
+                            $@"^#\s+Audexa\s+v?{Regex.Escape(item.Release.TagName ?? string.Empty)}\s*(?:\r?\n|$)";
+                        body = Regex.Replace(
+                            body,
+                            duplicateTitlePattern,
+                            string.Empty,
+                            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).TrimStart();
+
+                        return $"## Audexa {item.Release.TagName}\n" +
                                (item.Release.PublishedAt is not null
-                                   ? $"_{item.Release.PublishedAt.Value:yyyy-MM-dd}_\\n\\n"
-                                   : "\\n") +
+                                   ? $"_{item.Release.PublishedAt.Value:yyyy-MM-dd}_\n\n"
+                                   : "\n") +
                                body +
                                (string.IsNullOrWhiteSpace(item.Release.HtmlUrl)
                                    ? string.Empty
-                                   : $"\\n\\n[GitHub Release]({item.Release.HtmlUrl})");
+                                   : $"\n\n[GitHub Release]({item.Release.HtmlUrl})");
                     });
 
-                var result = string.Join("\\n\\n---\\n\\n", notes);
+                var result = string.Join("\n\n---\n\n", notes);
                 if (string.IsNullOrWhiteSpace(result))
                     result = fallback;
 
@@ -220,12 +231,12 @@ public sealed partial class UpdatesController : ControllerBase
     }
 
     private sealed record GitHubRelease(
-        string? TagName,
-        string? Body,
-        string? HtmlUrl,
-        DateTimeOffset? PublishedAt,
-        bool Draft,
-        bool Prerelease);
+        [property: JsonPropertyName("tag_name")] string? TagName,
+        [property: JsonPropertyName("body")] string? Body,
+        [property: JsonPropertyName("html_url")] string? HtmlUrl,
+        [property: JsonPropertyName("published_at")] DateTimeOffset? PublishedAt,
+        [property: JsonPropertyName("draft")] bool Draft,
+        [property: JsonPropertyName("prerelease")] bool Prerelease);
 
     private static bool IsValidManifest(
         ReleaseManifest? manifest,
