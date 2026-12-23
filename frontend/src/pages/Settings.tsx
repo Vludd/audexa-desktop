@@ -23,6 +23,7 @@ import { audioSettingsApi, type AudioSettingsConfig } from "@/api/audioSettings"
 import type { Room } from "@/types"
 import { toast } from "@/lib/toast"
 import { logger } from "@/lib/logger"
+import { BookOpen } from "lucide-react"
 
 const AUDIO_DEVICES_QUERY_KEY = ["audio-devices"] as const
 const AUDIO_SETTINGS_QUERY_KEY = ["audio-settings"] as const
@@ -361,7 +362,10 @@ export default function Settings({ rooms, onOpenOnboarding }: SettingsProps) {
                 <h3 className="text-sm font-medium">{t("onboarding.title")}</h3>
                 <p className="text-xs text-muted-foreground">{t("onboarding.subtitle")}</p>
               </div>
-              <Button onClick={onOpenOnboarding}>{t("onboarding.start")}</Button>
+              <Button onClick={onOpenOnboarding}>
+                <BookOpen className="size-3.5" />
+                {t("onboarding.start")}
+              </Button>
             </div>
           </SettingsSection>
 
