@@ -81,6 +81,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             .Include(x => x.Steps).ThenInclude(x => x.VideoFile)
             .Include(x => x.Steps).ThenInclude(x => x.MediaHost)
             .Include(x => x.Steps).ThenInclude(x => x.AudioTracks).ThenInclude(x => x.AudioFile)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == scenarioId, cancellationToken);
 
         if (scenario is null)
@@ -99,6 +100,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             ? await db.AudioConfigurations.AsNoTracking()
                 .Include(x => x.Mappings)
                 .Include(x => x.TranslationRoutes)
+                .AsSplitQuery()
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
 

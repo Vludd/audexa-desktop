@@ -25,6 +25,7 @@ public sealed class AudioSettingsService : IAudioSettingsService
             .AsNoTracking()
             .Include(x => x.Mappings)
             .Include(x => x.TranslationRoutes)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(x => x.Id == ConfigurationId, cancellationToken);
 
         if (configuration is null)
@@ -63,6 +64,7 @@ public sealed class AudioSettingsService : IAudioSettingsService
             .AsNoTracking()
             .Include(x => x.Mappings)
             .Include(x => x.TranslationRoutes)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(x => x.Id == ConfigurationId, cancellationToken);
 
         var duplicateOutput = outputIds
@@ -203,6 +205,7 @@ public sealed class AudioSettingsService : IAudioSettingsService
         var configuration = await _db.AudioConfigurations
             .Include(x => x.Mappings)
             .Include(x => x.TranslationRoutes)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(
                 x => x.Id == ConfigurationId,
                 cancellationToken);

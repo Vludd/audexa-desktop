@@ -107,9 +107,7 @@ internal sealed class MainForm : Form
                 CreateNoWindow = true,
             };
 
-            // Allow Media Hosts to reach the Backend over the LAN.
-            start.Environment["ASPNETCORE_URLS"] =
-                "http://0.0.0.0:18080";
+            // Backend binds its HTTP endpoint in Kestrel configuration.
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
 
             _backend = Process.Start(start)
