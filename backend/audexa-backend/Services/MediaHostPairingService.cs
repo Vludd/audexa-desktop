@@ -171,6 +171,7 @@ public sealed class MediaHostPairingService(AppDbContext db)
         var hosts = await db.MediaHosts
             .Include(x => x.Displays)
             .Include(x => x.Credentials)
+            .AsSplitQuery()
             .Where(x => !x.Credentials.Any() &&
                         !db.ScenarioSteps.Any(step => step.MediaHostId == x.Id))
             .ToListAsync(ct);

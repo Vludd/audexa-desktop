@@ -26,6 +26,7 @@ public sealed class ScenarioService
         var scenarios = await _db.Scenarios
             .AsNoTracking()
             .Include(x => x.Steps).ThenInclude(x => x.AudioTracks)
+            .AsSplitQuery()
             .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
 
@@ -39,6 +40,7 @@ public sealed class ScenarioService
         var scenario = await _db.Scenarios
             .AsNoTracking()
             .Include(x => x.Steps).ThenInclude(x => x.AudioTracks)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         return scenario is null ? null : ToDto(scenario);
@@ -234,6 +236,7 @@ public sealed class ScenarioService
             .Include(x => x.Steps).ThenInclude(x => x.VideoFile)
             .Include(x => x.Steps).ThenInclude(x => x.MediaHost)
             .Include(x => x.Steps).ThenInclude(x => x.AudioTracks).ThenInclude(x => x.AudioFile)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (scenario is null) return null;
 
@@ -250,6 +253,7 @@ public sealed class ScenarioService
         var settings = await _db.AudioConfigurations.AsNoTracking()
             .Include(x => x.Mappings)
             .Include(x => x.TranslationRoutes)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(cancellationToken);
         AudioDeviceDto? device = null;
         if (requiresAudioEngine)
