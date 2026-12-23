@@ -8,6 +8,8 @@ interface Props {
   selected: boolean
   onSelectedChange: (displayKey: string, selected: boolean) => void
   disabled?: boolean
+  previewUrl?: string | null
+  previewError?: string | null
 }
 
 export default function DisplayCard({
@@ -15,6 +17,8 @@ export default function DisplayCard({
   selected,
   onSelectedChange,
   disabled = false,
+  previewUrl = null,
+  previewError = null,
 }: Props) {
   const displayNumber = display.displayKey.match(/DISPLAY(\d+)/i)?.[1]
   const displayLabel = displayNumber
@@ -22,13 +26,23 @@ export default function DisplayCard({
     : display.displayKey
 
   return (
-    <label
+    <div
       className={[
-        "flex min-w-0 cursor-pointer items-center gap-3 rounded-lg border bg-card p-3 transition-colors",
+        "flex min-w-0 cursor-pointer flex-col items-stretch gap-3 rounded-lg border bg-card p-3 transition-colors",
         selected ? "border-primary/50 bg-primary/5" : "hover:bg-muted/40",
         disabled ? "cursor-not-allowed opacity-60" : "",
       ].join(" ")}
     >
+      <div className="flex aspect-video w-full items-center justify-center overflow-hidden rounded-md bg-neutral-950">
+        {previewUrl ? (
+          <img src={previewUrl} alt={`${displayLabel} preview`} className="size-full object-contain" />
+        ) : (
+          <span className="px-3 text-center text-[11px] text-muted-foreground">
+            {previewError || t("mediaHosts.previewNotLoaded")}
+          </span>
+        )}
+      </div>
+      <div className="flex min-w-0 items-center gap-3">
       <input
         type="checkbox"
         checked={selected}
@@ -67,6 +81,7 @@ export default function DisplayCard({
       ].join(" ")}>
         {selected ? t("mediaHosts.selected") : t("mediaHosts.notSelected")}
       </span>
-    </label>
+      </div>
+    </div>
   )
 }

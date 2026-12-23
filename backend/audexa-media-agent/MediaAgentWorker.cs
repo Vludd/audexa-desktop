@@ -324,6 +324,26 @@ public sealed class MediaAgentWorker : BackgroundService
             await _playerManager.ApplyDisplaySelectionAsync(selected, stoppingToken);
         });
 
+        connection.On<Guid, string[]>("CaptureDisplayPreviews", async (requestId, displayKeys) =>
+        {
+            var results = new List<DisplayPreviewResult>();
+            foreach (var displayKey in (displayKeys ?? Array.Empty<string>()).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var image = await _playerManager.CaptureDisplayPreviewAsync(displayKey, stoppingToken);
+                    results.Add(new DisplayPreviewResult(displayKey, Convert.ToBase64String(image), null));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Could not capture preview for display {DisplayKey}.", displayKey);
+                    results.Add(new DisplayPreviewResult(displayKey, null, ex.Message));
+                }
+            }
+
+            await connection.InvokeAsync("ReportDisplayPreviews", requestId, results, stoppingToken);
+        });
+
         connection.On("MediaHostRevoked", () =>
         {
             _revoked = true;
@@ -855,3 +875,4 @@ public sealed class MediaAgentWorker : BackgroundService
         int RefreshRate,
         bool IsPrimary);
 }
+internal sealed record DisplayPreviewResult(string DisplayKey, string? ImageBase64, string? Error);

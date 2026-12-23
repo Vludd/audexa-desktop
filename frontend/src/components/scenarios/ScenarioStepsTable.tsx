@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import {
   ChevronDown,
   ChevronUp,
@@ -100,6 +100,32 @@ export default function ScenarioStepsTable({
   const confirmation = useConfirm()
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
 
+  // Keep scenario routing aligned with the displays currently selected in the Agent.
+  // If the configured display disappears or is deselected, move to another selected
+  // display; if none remain, clear the routing target.
+  useEffect(() => {
+    for (const step of steps) {
+      if (!step.videoFileId || !step.mediaHostId) continue
+
+      const host = mediaHosts.find((item) => item.id === step.mediaHostId)
+      if (!host) continue
+
+      // A null key is an intentional "not selected" state. Do not override it.
+      if (!step.displayKey) continue
+
+      const selectedDisplays = host.displays.filter((display) => display.isSelected)
+      const currentIsSelected = selectedDisplays.some(
+        (display) => display.displayKey === step.displayKey,
+      )
+
+      if (currentIsSelected) continue
+
+      onUpdateStep(step.id, {
+        displayKey: selectedDisplays[0]?.displayKey ?? null,
+      })
+    }
+  }, [steps, mediaHosts, onUpdateStep])
+
   const handleRoomChange = (step: ScenarioStep, roomId: string) => {
     const room = rooms.find((item) => item.id === roomId)
     onUpdateStep(step.id, { roomId, roomName: room?.name ?? "" })
@@ -176,9 +202,13 @@ export default function ScenarioStepsTable({
             audioFiles.find((file) => file.filename === step.file)?.id ??
             ""
           const selectedHost = mediaHosts.find((host) => host.id === step.mediaHostId)
-          const selectedDisplay = selectedHost?.displays.find(
+          const selectedDisplays = selectedHost?.displays.filter((display) => display.isSelected) ?? []
+          const selectedDisplayIndex = selectedDisplays.findIndex(
             (display) => display.displayKey === step.displayKey,
           )
+          const selectedDisplay = selectedDisplayIndex >= 0
+            ? selectedDisplays[selectedDisplayIndex]
+            : undefined
           const isVideoStep = Boolean(step.videoFileId)
           const isMultilingualStep = step.audioTracks.length > 0 || step.primaryLanguage !== null
           const videoAudioMode = step.videoAudioMode ?? "Muted"
@@ -524,7 +554,7 @@ export default function ScenarioStepsTable({
                           onUpdateStep(step.id, {
                             mediaHostId: host?.id ?? null,
                             mediaHostName: host?.name ?? "",
-                            displayKey: null,
+                            displayKey: host?.displays.find((display) => display.isSelected)?.displayKey ?? null,
                           })
                         }}
                       >
@@ -545,17 +575,23 @@ export default function ScenarioStepsTable({
                         value={step.displayKey ?? "__none__"}
                         disabled={!isVideoStep || !step.mediaHostId}
                         onValueChange={(displayKey) => {
-                          if (displayKey != null) onUpdateStep(step.id, { displayKey: displayKey === "__none__" ? null : displayKey })
+                          onUpdateStep(step.id, {
+                            displayKey: displayKey === "__none__" ? null : displayKey,
+                          })
                         }}
                       >
                         <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.display")}>
-                          <SelectValue>{selectedDisplay?.friendlyName ?? t("scenarios.steps.chooseDisplay")}</SelectValue>
+                          <SelectValue>
+                            {selectedDisplay
+                              ? `${t("mediaHosts.display")} ${selectedDisplayIndex + 1}`
+                              : t("scenarios.steps.chooseDisplay")}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__none__">{t("scenarios.steps.chooseDisplay")}</SelectItem>
-                          {selectedHost?.displays.map((display) => (
+                          {selectedDisplays.map((display, displayIndex) => (
                             <SelectItem key={display.id} value={display.displayKey}>
-                              {display.friendlyName || display.deviceName} · {display.width}×{display.height}
+                              {t("mediaHosts.display")} {displayIndex + 1} · {display.width}×{display.height}
                             </SelectItem>
                           ))}
                         </SelectContent>

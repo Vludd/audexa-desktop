@@ -10,7 +10,8 @@ public sealed class MediaHostHub(
     ILogger<MediaHostHub> logger,
     IHubContext<MediaHostsUiHub> uiHub,
     PlaybackCommandRegistry playbackCommands,
-    MediaPlaybackStateRegistry playbackStates) : Hub
+    MediaPlaybackStateRegistry playbackStates,
+    DisplayPreviewRequestRegistry displayPreviews) : Hub
 {
     public override async Task OnConnectedAsync()
     {
@@ -93,6 +94,22 @@ public sealed class MediaHostHub(
         var payload = states.Select(state => new PlaybackStateDto(hostId, state.DisplayKey, state.State, state.Media,
             state.PositionMs, state.DurationMs, state.Volume, state.IsMuted, state.Error, DateTime.UtcNow)).ToArray();
         await uiHub.Clients.All.SendAsync("PlaybackStatesUpdated", payload, Context.ConnectionAborted);
+    }
+
+    public Task ReportDisplayPreviews(
+        Guid requestId,
+        IReadOnlyCollection<DisplayPreviewResultDto> results)
+    {
+        var hostId = GetHostId();
+        if (results.Count > 32)
+            throw new HubException("Too many display preview results.");
+
+        if (!displayPreviews.Complete(requestId, hostId, results))
+            logger.LogWarning(
+                "Ignoring stale or mismatched display preview response {RequestId} from host {HostId}.",
+                requestId, hostId);
+
+        return Task.CompletedTask;
     }
 
     public async Task Heartbeat()
