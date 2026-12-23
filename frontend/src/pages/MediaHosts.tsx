@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Monitor } from "lucide-react"
+import { Link2, Monitor } from "lucide-react"
 
 import Header from "@/components/Header"
 import MediaHostCard from "@/components/media-hosts/MediaHostCard"
@@ -81,6 +81,7 @@ export default function MediaHosts({
             onClick={togglePairingForm}
             disabled={controlsBlocked}
           >
+            <Link2 className="size-3.5" />
             {t("mediaHosts.pairing.addAgent")}
           </Button>
         </div>

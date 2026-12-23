@@ -58,7 +58,7 @@ export default function BackendStatusBanner({
                   : "animate-pulse bg-amber-500"
               }`}
             />
-            {isOffline ? "Offline" : "Reconnecting"}
+            {isOffline ? t("common.offline") : t("common.backendReconnecting")}
           </span>
         </div>
 
