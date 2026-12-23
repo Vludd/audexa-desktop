@@ -302,7 +302,7 @@ export default function Rooms({
           toast.error(t("rooms.notifications.deleteFailed"), {
             description: isUsedByScenario
               ? t("rooms.notifications.deleteUsedByScenario")
-              : message || "Неизвестная ошибка.",
+              : message || t("common.unknownError"),
           })
         }
       },
@@ -332,12 +332,12 @@ export default function Rooms({
       )
     } catch (error) {
       toast.error(
-        "Не удалось дублировать комнату",
+        t("rooms.duplicateFailed"),
         {
           description:
             error instanceof Error
               ? error.message
-              : "Неизвестная ошибка",
+              : t("common.unknownError"),
         },
       )
     }
@@ -388,7 +388,7 @@ export default function Rooms({
           <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-destructive/40 text-center">
             <div>
               <p className="font-medium">
-                Не удалось загрузить комнаты
+                {t("rooms.loadFailed")}
               </p>
 
               <p className="mt-1 max-w-md text-sm text-muted-foreground">
@@ -401,7 +401,7 @@ export default function Rooms({
               className="rounded-md border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
               onClick={onRetry}
             >
-              Повторить
+              {t("common.retry")}
             </button>
           </div>
         ) : filtered.length ===
@@ -410,15 +410,15 @@ export default function Rooms({
             <p className="font-medium">
               {rooms.length ===
               0
-                ? "Комнат пока нет"
-                : "Ничего не найдено"}
+                ? t("rooms.emptyTitle")
+                : t("rooms.noResultsTitle")}
             </p>
 
             <p className="mt-1 text-sm text-muted-foreground">
               {rooms.length ===
               0
-                ? "Создай первую комнату, чтобы она появилась здесь."
-                : "Попробуй изменить поиск или фильтр."}
+                ? t("rooms.emptyDescription")
+                : t("rooms.noResultsDescription")}
             </p>
 
             {rooms.length ===
@@ -430,7 +430,7 @@ export default function Rooms({
                   openCreateDialog
                 }
               >
-                Создать комнату
+                {t("rooms.create")}
               </button>
             )}
           </div>
@@ -552,7 +552,7 @@ export default function Rooms({
 function RoomCardSkeleton() {
   return (
     <div
-      aria-label="Загрузка комнат"
+      aria-label={t("rooms.loading")}
       aria-busy="true"
       className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3"
     >
@@ -598,7 +598,7 @@ function RoomCardSkeleton() {
 function RoomTableSkeleton() {
   return (
     <Card
-      aria-label="Загрузка комнат"
+      aria-label={t("rooms.loading")}
       aria-busy="true"
       className="animate-pulse overflow-hidden"
     >

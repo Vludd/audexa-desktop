@@ -289,7 +289,7 @@ public sealed class ScenarioService
                     var route = settings?.TranslationRoutes.FirstOrDefault(route =>
                         string.Equals(route.LanguageCode, track.LanguageCode, StringComparison.OrdinalIgnoreCase));
                     // A missing or disabled route means this language is intentionally not sent
-                    // to a TT125. Only enabled routes participate in playback validation.
+                    // to a Transmitter. Only enabled routes participate in playback validation.
                     if (route is null || !route.IsEnabled)
                         continue;
                     if (string.IsNullOrWhiteSpace(route.OutputId))

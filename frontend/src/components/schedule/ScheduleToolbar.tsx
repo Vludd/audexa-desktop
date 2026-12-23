@@ -57,7 +57,7 @@ export default function ScheduleToolbar({
 
       <Button type="button" size="sm" variant="outline" hidden disabled={!hasSelection || busy} onClick={onValidate}>
         <CheckCircle2 className="size-3.5" />
-        Проверить
+        {t("schedule.notifications.check")}
       </Button>
 
       <div className="ml-auto flex-1" />

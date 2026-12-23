@@ -162,7 +162,7 @@ export default function DashboardPlayback({
                   <div className="font-bold">{String(playback.currentStep).padStart(2, "0")} — {current.roomName ?? room?.name ?? current.videoFileName ?? current.audioFileName ?? "—"}</div>
                   <div className="truncate text-xs text-muted-foreground">{current.videoFileName ?? current.audioFileName ?? "—"}</div>
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{current.videoFileId ? `${current.displayKey ?? "DISPLAY"} · ${current.videoAudioMode ?? "Muted"}` : `OUT ${current.outputId?.split(":").pop() ?? "—"}`}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{current.videoFileId ? `${current.displayKey ?? t("dashboard.display")} · ${current.videoAudioMode ?? t("dashboard.muted")}` : `OUT ${current.outputId?.split(":").pop() ?? "—"}`}</span>
               </div>
 
               <div className="mt-3">

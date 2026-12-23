@@ -1,8 +1,8 @@
 namespace audexa_backend.Models;
 
 /// <summary>
-/// Fixed physical output route for one translation language / TT125 transmitter.
-/// This stores configuration only; TT125 itself is not remotely controlled by Audexa.
+/// Fixed physical output route for one translation language / Transmitter.
+/// This stores configuration only; Transmitter itself is not remotely controlled by Audexa.
 /// </summary>
 public class TranslationRoute
 {
@@ -19,7 +19,7 @@ public class TranslationRoute
 
     public string TransmitterName { get; set; } = string.Empty;
 
-    /// <summary>Informational RF channel configured on the physical TT125.</summary>
+    /// <summary>Informational RF channel configured on the physical Transmitter.</summary>
     public string? RfChannel { get; set; }
 
     /// <summary>ASIO output identifier connected to the transmitter input.</summary>

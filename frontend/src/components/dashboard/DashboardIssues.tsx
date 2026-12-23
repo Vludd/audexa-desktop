@@ -129,7 +129,7 @@ export default function DashboardIssues({
                     }
                     className="shrink-0"
                   >
-                    {isError ? "ERROR" : "WARNING"}
+                    {isError ? t("dashboard.error") : t("dashboard.warning")}
                   </Badge>
                 </div>
               )

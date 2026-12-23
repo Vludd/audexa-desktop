@@ -53,7 +53,7 @@ export default function ScheduleTable({
                 colSpan={7}
                 className="h-32 text-center text-muted-foreground"
               >
-                Загрузка расписания…
+                {t("schedule.loading")}
               </TableCell>
             </TableRow>
           ) : schedule.length === 0 ? (

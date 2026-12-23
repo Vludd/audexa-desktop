@@ -219,14 +219,14 @@ export default function Scenarios({
         <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
           {isLoading && scenarios.length === 0 ? (
             <div className="flex min-w-0 flex-1 items-center justify-center">
-              <p className="text-sm text-muted-foreground">Загрузка сценариев…</p>
+              <p className="text-sm text-muted-foreground">{t("scenarios.loading")}</p>
             </div>
           ) : error != null && scenarios.length === 0 ? (
             <div className="flex min-w-0 flex-1 items-center justify-center">
               <div className="text-center">
-                <p className="text-sm font-medium">Не удалось загрузить сценарии</p>
+                <p className="text-sm font-medium">{t("scenarios.loadFailed")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {error instanceof Error ? error.message : "Проверьте соединение с backend."}
+                  {error instanceof Error ? error.message : t("scenarios.backendCheck")}
                 </p>
                 {onRetry && (
                   <button
@@ -234,7 +234,7 @@ export default function Scenarios({
                     className="mt-3 text-xs font-medium underline underline-offset-4"
                     onClick={onRetry}
                   >
-                    Повторить
+                    {t("common.retry")}
                   </button>
                 )}
               </div>

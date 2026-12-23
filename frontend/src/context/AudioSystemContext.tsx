@@ -19,6 +19,7 @@ import {
   AudioSystemContext,
   type AudioSystemContextValue,
 } from "./audioSystemContextValue"
+import { t } from "@/i18n"
 
 const EMPTY_STATUS: SystemStatus = {
   state: "initializing",
@@ -71,7 +72,7 @@ export function AudioSystemProvider({ children }: { children: ReactNode }) {
     } catch (requestError) {
       const message = requestError instanceof Error
         ? requestError.message
-        : "Не удалось загрузить аудиосистему"
+        : t("common.audioSystemLoadFailed")
       setError(message)
       setSystemStatus({ ...EMPTY_STATUS, state: "error", backend: isBackendOnline() ? "online" : "offline", error: message, lastUpdated: null })
     } finally {
@@ -103,7 +104,7 @@ export function AudioSystemProvider({ children }: { children: ReactNode }) {
         if (cancelled) return
         const message = requestError instanceof Error
           ? requestError.message
-          : "Не удалось загрузить аудиосистему"
+          : t("common.audioSystemLoadFailed")
         setError(message)
         setSystemStatus({ ...EMPTY_STATUS, state: "error", backend: isBackendOnline() ? "online" : "offline", error: message, lastUpdated: null })
       })
@@ -174,7 +175,7 @@ export function AudioSystemProvider({ children }: { children: ReactNode }) {
       const message =
         requestError instanceof Error
           ? requestError.message
-          : "Не удалось сохранить настройки аудиосистемы"
+          : t("common.audioSystemSaveFailed")
       setError(message)
       throw requestError
     } finally {

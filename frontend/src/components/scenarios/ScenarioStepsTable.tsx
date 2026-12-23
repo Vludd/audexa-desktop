@@ -345,7 +345,7 @@ export default function ScenarioStepsTable({
                 </div>
 
                 {!isVideoStep && (
-                  <Field label="Режим аудио">
+                  <Field label={t("scenarios.steps.audioMode")}>
                     <Select
                       value={isMultilingualStep ? "multilingual" : "single"}
                       onValueChange={(value) => {
@@ -372,10 +372,10 @@ export default function ScenarioStepsTable({
                       }}
                     >
                       <SelectTrigger className="h-9 w-full text-xs">
-                        <SelectValue>{isMultilingualStep ? "Три языковые дорожки" : "Одна аудиодорожка"}</SelectValue>
+                        <SelectValue>{isMultilingualStep ? t("scenarios.steps.threeTracks") : t("scenarios.steps.singleTrack")}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="single">Одна аудиодорожка</SelectItem>
+                        <SelectItem value="single">{t("scenarios.steps.singleTrack")}</SelectItem>
                         <SelectItem value="multilingual">RU + KZ + EN</SelectItem>
                       </SelectContent>
                     </Select>
@@ -386,9 +386,9 @@ export default function ScenarioStepsTable({
                   <div className="space-y-3 rounded-md border border-primary/20 bg-primary/5 p-3">
                     <div className="flex items-center gap-2 text-xs font-semibold">
                       <Languages className="size-3.5" />
-                      Языковые версии
+                      {t("scenarios.steps.languageVersions")}
                     </div>
-                    <Field label="Основной язык комнаты">
+                    <Field label={t("scenarios.steps.primaryRoomLanguage")}>
                       <Select
                         value={step.primaryLanguage ?? "ru"}
                         onValueChange={(value) => {
@@ -396,34 +396,34 @@ export default function ScenarioStepsTable({
                         }}
                       >
                         <SelectTrigger className="h-9 w-full text-xs">
-                          <SelectValue>{step.primaryLanguage === "kk" ? "Қазақша" : step.primaryLanguage === "en" ? "English" : "Русский"}</SelectValue>
+                          <SelectValue>{step.primaryLanguage === "kk" ? t("common.languageKazakh") : step.primaryLanguage === "en" ? t("common.languageEnglish") : t("common.languageRussian")}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="ru">Русский · колонки комнаты</SelectItem>
-                          <SelectItem value="kk">Қазақша · колонки комнаты</SelectItem>
-                          <SelectItem value="en">English · колонки комнаты</SelectItem>
+                          <SelectItem value="ru">{t("scenarios.steps.languageRoomLabel", { language: t("common.languageRussian") })}</SelectItem>
+                          <SelectItem value="kk">{t("scenarios.steps.languageRoomLabel", { language: t("common.languageKazakh") })}</SelectItem>
+                          <SelectItem value="en">{t("scenarios.steps.languageRoomLabel", { language: t("common.languageEnglish") })}</SelectItem>
                         </SelectContent>
                       </Select>
                     </Field>
                     <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-3">
                       {([
-                        ["ru", "Русский", "TT125 RU"],
-                        ["kk", "Қазақша", "TT125 KZ"],
-                        ["en", "English", "TT125 EN"],
+                        ["ru", t("common.languageRussian"), "Transmitter RU"],
+                        ["kk", t("common.languageKazakh"), "Transmitter KZ"],
+                        ["en", t("common.languageEnglish"), "Transmitter EN"],
                       ] as const).map(([languageCode, label, route]) => {
                         const selectedTrack = step.audioTracks.find((track) => track.languageCode === languageCode)
                         const isPrimary = step.primaryLanguage === languageCode
                         return (
-                          <Field key={languageCode} label={`${label} · ${isPrimary ? "Основной звук" : route}`}>
+                          <Field key={languageCode} label={`${label} · ${isPrimary ? t("scenarios.steps.primaryAudio") : route}`}>
                             <Select
                               value={selectedTrack?.audioFileId ?? "__none__"}
                               onValueChange={(fileId) => handleLanguageTrackChange(step, languageCode, fileId ?? "__none__")}
                             >
                               <SelectTrigger className="h-9 w-full text-xs">
-                                <SelectValue>{audioFiles.find((file) => file.id === selectedTrack?.audioFileId)?.name ?? "Выбрать аудиофайл"}</SelectValue>
+                                <SelectValue>{audioFiles.find((file) => file.id === selectedTrack?.audioFileId)?.name ?? t("scenarios.steps.chooseAudioFile")}</SelectValue>
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="__none__">Не выбран</SelectItem>
+                                <SelectItem value="__none__">{t("scenarios.steps.notSelected")}</SelectItem>
                                 {audioFiles.map((file) => (
                                   <SelectItem
                                     key={file.id}
@@ -437,7 +437,7 @@ export default function ScenarioStepsTable({
                         )
                       })}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">Выбранная основная версия пойдёт в акустику комнаты. Две остальные будут направлены на TT125 соответствующих языков. Неосновные языки отправляются только на включённые и настроенные выходы TT125.</p>
+                    <p className="text-[11px] text-muted-foreground">{t("scenarios.steps.languageRoutingHint")}</p>
                   </div>
                 )}
 
@@ -613,7 +613,7 @@ export default function ScenarioStepsTable({
                     <Field label={t("scenarios.steps.delayBeforeStartSeconds")}>
                       <div className="relative">
                         <StepDelayInput delay={step.delay} onCommit={(delay) => onUpdateStep(step.id, { delay })} />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">с</span>
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">{t("common.secondsShort")}</span>
                       </div>
                     </Field>
 

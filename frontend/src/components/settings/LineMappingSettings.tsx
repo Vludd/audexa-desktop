@@ -86,9 +86,9 @@ export default function LineMappingSettings({
   const savedSnapshot = initialMappings
   const savedTranslationOutput = initialTranslationOutput
   const defaultTranslationRoutes: TranslationRouteConfig[] = [
-    { languageCode: "ru", name: "Русский", transmitterName: "TT125 #1", rfChannel: null, outputId: "", isEnabled: true },
-    { languageCode: "kk", name: "Қазақша", transmitterName: "TT125 #2", rfChannel: null, outputId: "", isEnabled: true },
-    { languageCode: "en", name: "English", transmitterName: "TT125 #3", rfChannel: null, outputId: "", isEnabled: true },
+    { languageCode: "ru", name: "Русский", transmitterName: "Transmitter #1", rfChannel: null, outputId: "", isEnabled: true },
+    { languageCode: "kk", name: "Қазақша", transmitterName: "Transmitter #2", rfChannel: null, outputId: "", isEnabled: true },
+    { languageCode: "en", name: "English", transmitterName: "Transmitter #3", rfChannel: null, outputId: "", isEnabled: true },
   ]
   const initialTranslationRoutes = defaultTranslationRoutes.map((defaultRoute) => {
     const savedRoute = preserveSavedMappings
@@ -366,7 +366,7 @@ export default function LineMappingSettings({
                               </label>
                             )
                           })}
-                          {outputs.length === 0 && <span className="text-xs text-muted-foreground">Нет доступных выходов</span>}
+                          {outputs.length === 0 && <span className="text-xs text-muted-foreground">{t("settings.lineMapping.noAvailableOutputs")}</span>}
                         </div>
                         <Button
                           type="button"
@@ -466,8 +466,8 @@ export default function LineMappingSettings({
                       setSaveError(null)
                       setTranslationOutput(null)
                     }}
-                    aria-label="Сбросить выход синхроперевода"
-                    title="Сбросить выход синхроперевода"
+                    aria-label={t("settings.lineMapping.clearTranslationOutput")}
+                    title={t("settings.lineMapping.clearTranslationOutput")}
                   >
                     <X className="size-4" />
                   </Button>
@@ -497,10 +497,10 @@ export default function LineMappingSettings({
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Переводческие передатчики</div>
-                  <p className="mt-1 text-xs text-muted-foreground">Постоянная привязка языка к физическому TT125 и отдельному ASIO-выходу.</p>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("settings.lineMapping.translationTransmitters")}</div>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("settings.lineMapping.translationTransmittersDescription")}</p>
                 </div>
-                <Badge variant="outline">3 языка</Badge>
+                <Badge variant="outline">{t("settings.lineMapping.threeLanguages")}</Badge>
               </div>
               <div className="grid gap-2 lg:grid-cols-3">
                 {translationRoutes.map((route) => {
@@ -509,15 +509,15 @@ export default function LineMappingSettings({
                     Boolean(routeOwner) ||
                     translationRoutes.some((other) => other.languageCode !== route.languageCode && other.outputId === route.outputId)
                   )
-                  const languageLabel = route.languageCode === "ru" ? "Русский" : route.languageCode === "kk" ? "Қазақша" : "English"
+                  const languageLabel = route.languageCode === "ru" ? t("common.languageRussian") : route.languageCode === "kk" ? t("common.languageKazakh") : t("common.languageEnglish")
                   return (
                     <div key={route.languageCode} className="min-w-0 space-y-2 rounded-md border bg-card p-3">
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-sm font-semibold">{languageLabel}</div>
-                        <Badge variant={route.isEnabled ? "secondary" : "outline"}>{route.isEnabled ? "Активен" : "Отключён"}</Badge>
+                        <Badge variant={route.isEnabled ? "success" : "secondary"}>{route.isEnabled ? t("settings.lineMapping.active") : t("settings.lineMapping.disabled")}</Badge>
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[11px] text-muted-foreground">Передатчик</label>
+                        <label className="text-[11px] text-muted-foreground">{t("settings.lineMapping.transmitter")}</label>
                         <Input
                           value={route.transmitterName}
                           onChange={(event) => {
@@ -528,19 +528,19 @@ export default function LineMappingSettings({
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[11px] text-muted-foreground">RF-канал (информационно)</label>
+                        <label className="text-[11px] text-muted-foreground">{t("settings.lineMapping.rfChannel")}</label>
                         <Input
                           value={route.rfChannel ?? ""}
                           onChange={(event) => {
                             const value = event.currentTarget.value
                             setTranslationRoutes((current) => current.map((item) => item.languageCode === route.languageCode ? { ...item, rfChannel: value || null } : item))
                           }}
-                          placeholder="Не задан"
+                          placeholder={t("settings.lineMapping.rfChannelPlaceholder")}
                           className="h-8 text-xs"
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-[11px] text-muted-foreground">ASIO-выход</label>
+                        <label className="text-[11px] text-muted-foreground">{t("settings.lineMapping.asioOutput")}</label>
                         <Select
                           value={route.outputId || "__none__"}
                           onValueChange={(value) => {
@@ -548,9 +548,9 @@ export default function LineMappingSettings({
                             setTranslationRoutes((current) => current.map((item) => item.languageCode === route.languageCode ? { ...item, outputId } : item))
                           }}
                         >
-                          <SelectTrigger className="h-8 text-xs"><SelectValue>{route.outputId ? outputById.get(route.outputId)?.name ?? route.outputId : "Не назначен"}</SelectValue></SelectTrigger>
+                          <SelectTrigger className="h-8 text-xs"><SelectValue>{route.outputId ? outputById.get(route.outputId)?.name ?? route.outputId : t("settings.lineMapping.notAssigned")}</SelectValue></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="__none__">Не назначен</SelectItem>
+                            <SelectItem value="__none__">{t("settings.lineMapping.notAssigned")}</SelectItem>
                             {outputs.map((output) => {
                               const usedByRoom = assignedOutputs.has(output.id)
                               const usedByOtherRoute = translationRoutes.some((other) => other.isEnabled && other.languageCode !== route.languageCode && other.outputId === output.id)
@@ -562,15 +562,15 @@ export default function LineMappingSettings({
                       <div className="flex items-center justify-between border-t pt-2">
                         <label className="flex items-center gap-2 text-xs">
                           <Checkbox checked={route.isEnabled} onCheckedChange={(checked) => setTranslationRoutes((current) => current.map((item) => item.languageCode === route.languageCode ? { ...item, isEnabled: checked === true } : item))} />
-                          Использовать маршрут
+                          {t("settings.lineMapping.useRoute")}
                         </label>
-                        {hasRouteConflict && <Badge variant="destructive" className="text-[10px]">Конфликт</Badge>}
+                        {hasRouteConflict && <Badge variant="destructive" className="text-[10px]">{t("settings.lineMapping.conflict")}</Badge>}
                       </div>
                     </div>
                   )
                 })}
               </div>
-              <p className="text-[11px] text-muted-foreground">TT125 не управляется программно: Audexa направляет аудиосигнал на его аналоговый вход через назначенный выход аудиоинтерфейса. RF-канал нужно настроить непосредственно на передатчике.</p>
+              <p className="text-[11px] text-muted-foreground">{t("settings.lineMapping.transmitterHint")}</p>
             </div>
 
             {/* <OutputDiagnostics

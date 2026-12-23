@@ -179,23 +179,23 @@ export default function App() {
               playbackSessions={playbackSessions}
               onPauseSession={(sessionId) => {
                 void playbackApi.pauseSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось приостановить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.pauseScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onResumeSession={(sessionId) => {
                 void playbackApi.resumeSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось продолжить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.resumeScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onStopSession={(sessionId) => {
                 void playbackApi.stopSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось остановить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.stopScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onPause={pauseRoom}
               onResume={() => {
                 void playbackApi.resume().catch((error) =>
-                  toast.error("Не удалось продолжить воспроизведение", {
+                  toast.error(t("common.resumePlaybackFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   }),
                 )
@@ -204,7 +204,7 @@ export default function App() {
                 void playbackApi.skipStep(sessionId, stepNumber)
                   .then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] }))
                   .catch((error) =>
-                    toast.error("Не удалось пропустить шаг", {
+                    toast.error(t("common.skipStepFailed"), {
                       description: error instanceof Error ? error.message : String(error),
                     }),
                   )
@@ -215,7 +215,7 @@ export default function App() {
                   const nextState = await playbackApi.setRoomVolume(roomId, volume)
                   queryClient.setQueryData(["playback"], nextState)
                 } catch (error) {
-                  toast.error("Не удалось изменить громкость", {
+                  toast.error(t("common.volumeChangeFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   })
                   throw error
@@ -227,7 +227,7 @@ export default function App() {
                   const nextState = await playbackApi.setAudioGain(audioFileId, gainDb)
                   queryClient.setQueryData(["playback"], nextState)
                 } catch (error) {
-                  toast.error("Не удалось изменить усиление", {
+                  toast.error(t("common.gainChangeFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   })
                   throw error
@@ -287,7 +287,7 @@ export default function App() {
               onPause={pauseRoom}
               onResume={() => {
                 void playbackApi.resume().catch((error) =>
-                  toast.error("Не удалось продолжить воспроизведение", {
+                  toast.error(t("common.resumePlaybackFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   }),
                 )
@@ -296,12 +296,12 @@ export default function App() {
               playbackSessions={playbackSessions}
               onPauseSession={(sessionId) => {
                 void playbackApi.pauseSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось приостановить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.pauseScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onResumeSession={(sessionId) => {
                 void playbackApi.resumeSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось продолжить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.resumeScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onCreate={createScenario}

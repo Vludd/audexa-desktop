@@ -108,15 +108,15 @@ export default function DashboardPlaybackSessions({ sessions, onSkipStep, onPaus
                 )}
                 {state.status === "paused" ? (
                   <Button size="sm" variant="secondary" onClick={() => onResume(sessionId)}>
-                    <PlayCircle className="size-3.5" /> Продолжить
+                    <PlayCircle className="size-3.5" /> {t("dashboard.playbackContinue")}
                   </Button>
                 ) : (
                   <Button size="sm" variant="secondary" onClick={() => onPause(sessionId)} disabled={state.status !== "playing"}>
-                    <Pause className="size-3.5" /> Пауза
+                    <Pause className="size-3.5" /> {t("dashboard.playbackPause")}
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" onClick={() => onStop(sessionId)}>
-                  <Square className="size-3.5" /> Остановить
+                  <Square className="size-3.5" /> {t("dashboard.playbackStop")}
                 </Button>
               </div>
             </article>

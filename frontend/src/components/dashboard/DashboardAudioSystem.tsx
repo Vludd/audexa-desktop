@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import type { SystemStatus } from "@/types"
 import type { BackendConnectionState } from "@/api/client"
-import { t } from "@/i18n"
+import { formatTime, t } from "@/i18n"
 
 interface DashboardAudioSystemProps {
   system: SystemStatus
@@ -9,18 +9,32 @@ interface DashboardAudioSystemProps {
 }
 
 const stateLabel: Record<SystemStatus["state"], string> = {
-  unconfigured: "Не настроено",
-  initializing: "Инициализация",
-  ready: "ONLINE",
-  degraded: "DEGRADED",
-  disconnected: "DISCONNECTED",
-  error: "ERROR",
+  unconfigured: t("dashboard.unconfigured"),
+  initializing: t("dashboard.initializing"),
+  ready: t("common.online"),
+  degraded: t("dashboard.degraded"),
+  disconnected: t("dashboard.disconnected"),
+  error: t("dashboard.error"),
 }
 
 export default function DashboardAudioSystem({ system, connectionState }: DashboardAudioSystemProps) {
   const healthy = connectionState === "online" && system.state === "ready"
   const degraded = connectionState === "reconnecting" || (connectionState === "online" && system.state === "degraded")
-  const statusText = connectionState === "offline" ? "BACKEND OFFLINE" : connectionState === "reconnecting" ? "RECONNECTING" : stateLabel[system.state]
+  const statusText = connectionState === "offline" ? t("dashboard.backendOffline") : connectionState === "reconnecting" ? t("dashboard.backendReconnecting") : stateLabel[system.state]
+  const localizedError = system.error
+    ? system.error.includes("назначены нескольким комнатам") ||
+      system.error.includes("assigned to multiple rooms")
+      ? t("dashboard.audioSystem.duplicateOutputs")
+      : (() => {
+          const match = system.error.match(/(?:Корректно сопоставлено комнат|Rooms configured correctly):\s*(\d+)\s*(?:из|of)\s*(\d+)/)
+          return match
+            ? t("dashboard.audioSystem.roomsMapped", {
+                mapped: match[1],
+                total: match[2],
+              })
+            : system.error
+        })()
+    : null
 
   return (
     <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
@@ -43,7 +57,7 @@ export default function DashboardAudioSystem({ system, connectionState }: Dashbo
         />
 
         <InfoRow
-          label="Audio Engine"
+          label={t("dashboard.audioEngine")}
           value={system.engine.toUpperCase()}
         />
 
@@ -53,7 +67,7 @@ export default function DashboardAudioSystem({ system, connectionState }: Dashbo
         />
 
         <InfoRow
-          label="Mapping"
+          label={t("dashboard.mapping")}
           value={`${system.mappedOutputs} / ${system.mappings}`}
         />
 
@@ -74,10 +88,10 @@ export default function DashboardAudioSystem({ system, connectionState }: Dashbo
 
       {(system.error || system.lastUpdated) && (
         <div className="border-t px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
-          {system.error}
+          {localizedError}
           {system.lastUpdated && (
             <div className="mt-1 text-muted-foreground">
-              Обновлено: {new Date(system.lastUpdated).toLocaleTimeString()}
+              {t("dashboard.updated")}: {formatTime(new Date(system.lastUpdated))}
             </div>
           )}
         </div>
