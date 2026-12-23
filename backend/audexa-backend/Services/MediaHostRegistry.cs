@@ -70,6 +70,8 @@ public sealed class MediaHostRegistry(AppDbContext db)
             Required(report.FriendlyName, 256, nameof(report.FriendlyName));
         }
 
+        var isFirstDiscovery = host.Displays.Count == 0;
+
         var existingDisplays = host.Displays
             .ToDictionary(
                 x => x.DisplayKey,
@@ -107,11 +109,74 @@ public sealed class MediaHostRegistry(AppDbContext db)
             db.DisplayDevices.Remove(staleDisplay);
         }
 
+        // On the first discovery only, select the primary display by default.
+        // If no primary display is reported, fall back to the first reported display.
+        if (isFirstDiscovery && normalizedReports.Count > 0)
+        {
+            var defaultDisplayKey = normalizedReports
+                .FirstOrDefault(x => x.Value.IsPrimary).Key;
+            if (string.IsNullOrWhiteSpace(defaultDisplayKey))
+                defaultDisplayKey = normalizedReports.Keys.First();
+
+            foreach (var display in host.Displays)
+                display.IsSelected = string.Equals(
+                    display.DisplayKey,
+                    defaultDisplayKey,
+                    StringComparison.OrdinalIgnoreCase);
+
+            var newlyAddedDefault = db.ChangeTracker
+                .Entries<DisplayDevice>()
+                .Select(x => x.Entity)
+                .FirstOrDefault(x =>
+                    x.MediaHostId == hostId &&
+                    string.Equals(x.DisplayKey, defaultDisplayKey, StringComparison.OrdinalIgnoreCase));
+
+            if (newlyAddedDefault is not null)
+                newlyAddedDefault.IsSelected = true;
+        }
+
         host.Status = "Online";
         host.LastSeenAtUtc = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
 
+        return true;
+    }
+
+    public async Task<IReadOnlyList<string>> GetSelectedDisplayKeysAsync(Guid hostId, CancellationToken ct)
+    {
+        return await db.DisplayDevices.AsNoTracking()
+            .Where(x => x.MediaHostId == hostId && x.IsSelected)
+            .Select(x => x.DisplayKey)
+            .ToListAsync(ct);
+    }
+
+    public async Task<bool> UpdateDisplaySelectionAsync(
+        Guid hostId,
+        IReadOnlyCollection<string> displayKeys,
+        CancellationToken ct)
+    {
+        if (displayKeys.Count > 32)
+            throw new ArgumentException("A host cannot select more than 32 displays.");
+
+        var host = await db.MediaHosts.Include(x => x.Displays)
+            .SingleOrDefaultAsync(x => x.Id == hostId, ct);
+        if (host is null)
+            return false;
+
+        var requested = new HashSet<string>(
+            displayKeys.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()),
+            StringComparer.OrdinalIgnoreCase);
+
+        var available = host.Displays.Select(x => x.DisplayKey)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (requested.Any(x => !available.Contains(x)))
+            throw new ArgumentException("Selection contains a display that is not currently available.");
+
+        foreach (var display in host.Displays)
+            display.IsSelected = requested.Contains(display.DisplayKey);
+
+        await db.SaveChangesAsync(ct);
         return true;
     }
 
@@ -152,7 +217,7 @@ public sealed class MediaHostRegistry(AppDbContext db)
                 .OrderBy(d => d.DisplayKey)
                 .Select(d => new DisplayDeviceDto(
                     d.Id, d.DisplayKey, d.DeviceName, d.FriendlyName,
-                    d.Width, d.Height, d.RefreshRate, d.IsPrimary))
+                    d.Width, d.Height, d.RefreshRate, d.IsPrimary, d.IsSelected))
                 .ToList()))
             .ToList();
     }

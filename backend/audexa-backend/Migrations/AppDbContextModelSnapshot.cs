@@ -69,6 +69,7 @@ namespace audexa_backend.Migrations
                     b.Property<string>("FriendlyName").IsRequired().HasMaxLength(256).HasColumnType("TEXT");
                     b.Property<int>("Height").HasColumnType("INTEGER");
                     b.Property<bool>("IsPrimary").HasColumnType("INTEGER");
+                    b.Property<bool>("IsSelected").HasColumnType("INTEGER");
                     b.Property<Guid>("MediaHostId").HasColumnType("TEXT");
                     b.Property<int>("RefreshRate").HasColumnType("INTEGER");
                     b.Property<DateTime>("UpdatedAtUtc").HasColumnType("TEXT");

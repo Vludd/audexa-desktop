@@ -46,7 +46,7 @@ export default function MediaHosts({
     togglePairingForm,
     closePairing,
   } = useMediaHostPairing()
-  const { renameHost, revokeHost, deleteHost, isHostBusy } =
+  const { renameHost, revokeHost, deleteHost, updateDisplaySelection, isHostBusy } =
     useMediaHostMutations()
 
   const hosts = useMemo(
@@ -250,6 +250,7 @@ export default function MediaHosts({
                 onRename={renameHost}
                 onRevoke={revokeHost}
                 onDelete={deleteHost}
+                onUpdateDisplaySelection={updateDisplaySelection}
                 disabled={controlsBlocked}
               />
             ))}
