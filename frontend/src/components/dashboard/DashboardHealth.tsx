@@ -51,7 +51,7 @@ export default function DashboardHealth({
       <HealthCard
         icon={systemHealthy ? CheckCircle2 : XCircle}
         label={t("dashboard.health.system")}
-        value={connectionState === "offline" ? "BACKEND OFFLINE" : connectionState === "reconnecting" ? "RECONNECTING" : system.state === "ready" ? t("common.online") : system.state === "degraded" ? "DEGRADED" : system.state === "initializing" ? "INIT" : system.state === "unconfigured" ? "UNCONFIGURED" : t("common.offline")}
+        value={connectionState === "offline" ? t("dashboard.backendOffline") : connectionState === "reconnecting" ? t("dashboard.backendReconnecting") : system.state === "ready" ? t("common.online") : system.state === "degraded" ? t("dashboard.degraded") : system.state === "initializing" ? t("dashboard.initializing") : system.state === "unconfigured" ? t("dashboard.unconfigured") : t("common.offline")}
         status={systemHealthy ? "success" : systemDegraded || connectionState === "reconnecting" ? "warning" : "error"}
       />
 

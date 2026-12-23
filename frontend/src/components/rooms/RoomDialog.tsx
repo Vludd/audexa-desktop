@@ -53,7 +53,7 @@ export default function RoomDialog({
   }
 
   const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>,
+    event: React.SubmitEvent<HTMLFormElement>,
   ) => {
     event.preventDefault()
     const normalizedName = name.trim()
@@ -81,7 +81,7 @@ export default function RoomDialog({
       setSubmitError(
         error instanceof Error
           ? error.message
-          : "Не удалось сохранить комнату.",
+          : t("rooms.dialog.saveFailed"),
       )
     } finally {
       setIsSaving(false)
@@ -140,7 +140,7 @@ export default function RoomDialog({
               <span className="text-sm text-muted-foreground">%</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Базовая громкость выхода этой комнаты.
+              {t("rooms.dialog.baseVolumeHint")}
             </p>
           </div>
 

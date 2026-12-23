@@ -24,11 +24,12 @@ public sealed class AudioSettingsService : IAudioSettingsService
         var configuration = await _db.AudioConfigurations
             .AsNoTracking()
             .Include(x => x.Mappings)
+            .Include(x => x.TranslationRoutes)
             .SingleOrDefaultAsync(x => x.Id == ConfigurationId, cancellationToken);
 
         if (configuration is null)
         {
-            return new AudioSettingsDto(1, null, [], null);
+            return new AudioSettingsDto(1, null, [], null, []);
         }
 
         return ToDto(configuration);
@@ -41,6 +42,10 @@ public sealed class AudioSettingsService : IAudioSettingsService
         ValidateRequest(request);
 
         var requestedMappings = request.Mappings ?? [];
+        var requestedRoutes = request.TranslationRoutes?.Select(route => new UpdateTranslationRouteRequest(
+            route.LanguageCode.Trim().ToLowerInvariant(), route.Name.Trim(), route.TransmitterName.Trim(),
+            string.IsNullOrWhiteSpace(route.RfChannel) ? null : route.RfChannel.Trim(),
+            (route.OutputId ?? string.Empty).Trim(), route.IsEnabled)).ToList();
         var mappings = requestedMappings
             .Where(x => x.OutputId is not null)
             .GroupBy(x => new { x.RoomId, x.OutputId })
@@ -57,6 +62,7 @@ public sealed class AudioSettingsService : IAudioSettingsService
         var persistedConfiguration = await _db.AudioConfigurations
             .AsNoTracking()
             .Include(x => x.Mappings)
+            .Include(x => x.TranslationRoutes)
             .SingleOrDefaultAsync(x => x.Id == ConfigurationId, cancellationToken);
 
         var duplicateOutput = outputIds
@@ -72,6 +78,30 @@ public sealed class AudioSettingsService : IAudioSettingsService
 
         var mappingsToPersist = mappings;
         var translationOutputToPersist = request.TranslationOutputId;
+        var routesToPersist = requestedRoutes ?? persistedConfiguration?.TranslationRoutes
+            .Select(route => new UpdateTranslationRouteRequest(route.LanguageCode, route.Name,
+                route.TransmitterName, route.RfChannel,
+                route.OutputId.StartsWith("__disabled__", StringComparison.Ordinal) ? string.Empty : route.OutputId,
+                route.IsEnabled)).ToList() ?? [];
+
+        var allowedLanguages = new HashSet<string>(["ru", "kk", "en"], StringComparer.Ordinal);
+        var invalidRoute = routesToPersist.FirstOrDefault(route =>
+            !allowedLanguages.Contains(route.LanguageCode) || string.IsNullOrWhiteSpace(route.Name) ||
+            route.Name.Length > 100 || string.IsNullOrWhiteSpace(route.TransmitterName) ||
+            route.TransmitterName.Length > 100 || (route.RfChannel?.Length ?? 0) > 32 ||
+            (route.IsEnabled && (string.IsNullOrWhiteSpace(route.OutputId) || route.OutputId.Length > 128)));
+        if (invalidRoute is not null)
+            throw new AudioSettingsValidationException("INVALID_TRANSLATION_ROUTE", "Translation routes require a supported language (ru, kk, en), a name, a transmitter name and an ASIO output.");
+
+        var duplicateLanguageRoute = routesToPersist.GroupBy(route => route.LanguageCode, StringComparer.Ordinal)
+            .FirstOrDefault(group => group.Count() > 1);
+        if (duplicateLanguageRoute is not null)
+            throw new AudioSettingsValidationException("DUPLICATE_TRANSLATION_LANGUAGE", $"Language '{duplicateLanguageRoute.Key}' has more than one translation route.");
+
+        var routeOutputs = routesToPersist.Where(route => route.IsEnabled).Select(route => route.OutputId).ToList();
+        var duplicateRouteOutput = routeOutputs.GroupBy(output => output, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
+        if (duplicateRouteOutput is not null || routeOutputs.Any(outputIds.Contains))
+            throw new AudioSettingsValidationException("OUTPUT_ALREADY_ASSIGNED", "Each enabled translation route must use a unique output that is not assigned to a room.");
 
         if (request.DeviceId is not null)
         {
@@ -92,12 +122,17 @@ public sealed class AudioSettingsService : IAudioSettingsService
                     .Select(x => new AudioOutputMappingDto(x.RoomId, x.OutputId))
                     .ToList();
                 translationOutputToPersist = persistedConfiguration.TranslationOutputId;
+                routesToPersist = persistedConfiguration.TranslationRoutes
+                    .Select(route => new UpdateTranslationRouteRequest(route.LanguageCode, route.Name,
+                        route.TransmitterName, route.RfChannel,
+                        route.OutputId.StartsWith("__disabled__", StringComparison.Ordinal) ? string.Empty : route.OutputId,
+                        route.IsEnabled)).ToList();
             }
         }
 
         if (request.DeviceId is null)
         {
-            if (outputIds.Count > 0 || request.TranslationOutputId is not null)
+            if (outputIds.Count > 0 || request.TranslationOutputId is not null || routeOutputs.Count > 0)
             {
                 throw new AudioSettingsValidationException(
                     "DEVICE_REQUIRED",
@@ -119,7 +154,7 @@ public sealed class AudioSettingsService : IAudioSettingsService
                     request.DeviceId,
                     StringComparison.Ordinal);
 
-                if (!isSameConfiguredDevice && (outputIds.Count > 0 || request.TranslationOutputId is not null))
+                if (!isSameConfiguredDevice && (outputIds.Count > 0 || request.TranslationOutputId is not null || routeOutputs.Count > 0))
                 {
                     throw new AudioSettingsValidationException(
                         "DEVICE_UNAVAILABLE",
@@ -136,6 +171,12 @@ public sealed class AudioSettingsService : IAudioSettingsService
                             "OUTPUT_NOT_FOUND",
                             $"Output '{outputId}' does not belong to the selected audio device.");
                     }
+                }
+
+                foreach (var route in routesToPersist.Where(route => route.IsEnabled))
+                {
+                    if (!device.Outputs.Any(output => string.Equals(output.Id, route.OutputId, StringComparison.Ordinal)))
+                        throw new AudioSettingsValidationException("TRANSLATION_OUTPUT_NOT_FOUND", $"Translation output '{route.OutputId}' does not belong to the selected audio device.");
                 }
 
                 if (request.TranslationOutputId is not null &&
@@ -161,6 +202,7 @@ public sealed class AudioSettingsService : IAudioSettingsService
 
         var configuration = await _db.AudioConfigurations
             .Include(x => x.Mappings)
+            .Include(x => x.TranslationRoutes)
             .SingleOrDefaultAsync(
                 x => x.Id == ConfigurationId,
                 cancellationToken);
@@ -180,6 +222,32 @@ public sealed class AudioSettingsService : IAudioSettingsService
         configuration.DeviceId = request.DeviceId;
         configuration.TranslationOutputId = translationOutputToPersist;
         configuration.UpdatedAt = DateTime.UtcNow;
+
+        if (configuration.TranslationRoutes.Count > 0)
+        {
+            var existingRoutes = configuration.TranslationRoutes.ToList();
+            _db.TranslationRoutes.RemoveRange(existingRoutes);
+            configuration.TranslationRoutes.Clear();
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        foreach (var route in routesToPersist)
+        {
+            _db.TranslationRoutes.Add(new TranslationRoute
+            {
+                Id = Guid.NewGuid(),
+                AudioConfigurationId = ConfigurationId,
+                LanguageCode = route.LanguageCode,
+                Name = route.Name,
+                TransmitterName = route.TransmitterName,
+                RfChannel = route.RfChannel,
+                // SQLite unique index requires a non-null unique value. Disabled,
+                // unassigned routes get a stable per-language internal placeholder.
+                OutputId = string.IsNullOrWhiteSpace(route.OutputId)
+                    ? $"__disabled__{route.LanguageCode}"
+                    : route.OutputId,
+                IsEnabled = route.IsEnabled
+            });
+        }
 
         // Remove old mappings first.
         // This avoids transient UNIQUE constraint violations when
@@ -229,6 +297,15 @@ public sealed class AudioSettingsService : IAudioSettingsService
                 "RoomId must be a valid UUID.");
         }
 
+        if (request.TranslationRoutes?.Any(route => route is null ||
+            string.IsNullOrWhiteSpace(route.LanguageCode) ||
+            string.IsNullOrWhiteSpace(route.Name) ||
+            string.IsNullOrWhiteSpace(route.TransmitterName) ||
+            (route.IsEnabled && string.IsNullOrWhiteSpace(route.OutputId))) == true)
+        {
+            throw new AudioSettingsValidationException("INVALID_TRANSLATION_ROUTE", "Translation routes require a language, name, transmitter name and output.");
+        }
+
         if (mappings.Any(x => x.OutputId is not null && string.IsNullOrWhiteSpace(x.OutputId)))
         {
             throw new AudioSettingsValidationException(
@@ -247,7 +324,12 @@ public sealed class AudioSettingsService : IAudioSettingsService
                 .ThenBy(x => x.OutputId)
                 .Select(x => new AudioOutputMappingDto(x.RoomId, x.OutputId))
                 .ToList(),
-            configuration.TranslationOutputId);
+            configuration.TranslationOutputId,
+            configuration.TranslationRoutes.OrderBy(x => x.LanguageCode)
+                .Select(x => new TranslationRouteDto(x.Id, x.LanguageCode, x.Name,
+                    x.TransmitterName, x.RfChannel,
+                    x.OutputId.StartsWith("__disabled__", StringComparison.Ordinal) ? string.Empty : x.OutputId,
+                    x.IsEnabled)).ToList());
     }
 }
 

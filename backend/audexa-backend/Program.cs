@@ -1,11 +1,30 @@
 using audexa_backend.Data;
 using audexa_backend.Services;
 using Microsoft.EntityFrameworkCore;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using audexa_backend.Logging;
+using audexa_backend.Hubs;
+using audexa_backend.Security;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.UseUrls("http://127.0.0.1:5081");
+// Audexa Backend listens on all network interfaces so Media Agents can
+// connect from other machines on the local network. The port is configurable.
+var backendPort = builder.Configuration.GetValue<int?>("Network:Port") ?? 18080;
+
+if (backendPort is < 1 or > 65535)
+{
+    throw new InvalidOperationException(
+        "Network:Port must be between 1 and 65535.");
+}
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 4L * 1024 * 1024 * 1024;
+    options.ListenAnyIP(backendPort);
+});
 
 // Database Path
 
@@ -28,6 +47,23 @@ builder.Services.AddSingleton(fileLoggerProvider);
 // Services
 
 builder.Services.AddControllers();
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("media-host-pair", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
+builder.Services.AddSignalR(options =>
+{
+    options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -39,7 +75,8 @@ builder.Services.AddCors(options =>
         policy
             .WithOrigins("http://localhost:5173", "https://appassets.audexa")
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
@@ -47,12 +84,20 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite($"Data Source={databasePath}"));
 
 builder.Services.AddScoped<IAudioFileService, AudioFileService>();
+builder.Services.AddScoped<VideoFileService>();
 builder.Services.AddSingleton<IAudioDeviceService, AudioDeviceService>();
 builder.Services.AddScoped<IAudioSettingsService, AudioSettingsService>();
 builder.Services.AddScoped<IAudioDiagnosticsService, AudioDiagnosticsService>();
 builder.Services.AddScoped<RoomService>();
 builder.Services.AddScoped<ScenarioService>();
 builder.Services.AddScoped<ScheduleService>();
+builder.Services.AddScoped<MediaHostRegistry>();
+builder.Services.AddScoped<MediaHostPairingService>();
+builder.Services.AddSingleton<PlaybackCommandRegistry>();
+builder.Services.AddSingleton<MediaPlaybackStateRegistry>();
+builder.Services.AddSingleton<MediaScenarioPlaybackService>();
+builder.Services.AddHostedService<MediaHostPresenceService>();
+builder.Services.AddHostedService<BackendDiscoveryService>();
 builder.Services.AddSingleton<IPlaybackEngine, PlaybackEngine>();
 builder.Services.AddHostedService<ScenarioSchedulerService>();
 
@@ -74,12 +119,47 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// Audexa runs as a local desktop backend.
-// The React frontend connects to the loopback HTTP endpoint.
-app.UseCors("Frontend");
+// Resolve endpoint metadata before applying the network access boundary.
+app.UseRouting();
 
-app.UseAuthorization();
+// The Desktop UI and all administrative REST endpoints are loopback-only.
+// Only explicitly marked Media Agent endpoints may be reached over the LAN;
+// those endpoints must enforce their own pairing/device credentials.
+app.Use(async (context, next) =>
+{
+    var endpoint = context.GetEndpoint();
+    if (endpoint is not null &&
+        endpoint.Metadata.GetMetadata<LanAccessibleAttribute>() is null &&
+        !IsLoopback(context.Connection.RemoteIpAddress))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = "This endpoint is available only to the local Audexa Desktop application."
+        });
+        return;
+    }
+
+    await next();
+});
+
+app.UseCors("Frontend");
+app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<MediaHostHub>("/hubs/media-hosts")
+    .WithMetadata(new LanAccessibleAttribute());
+app.MapHub<MediaHostsUiHub>("/hubs/media-hosts-ui");
 
 app.Run();
+
+static bool IsLoopback(IPAddress? address)
+{
+    if (address is null)
+        return false;
+
+    if (address.IsIPv4MappedToIPv6)
+        address = address.MapToIPv4();
+
+    return IPAddress.IsLoopback(address);
+}

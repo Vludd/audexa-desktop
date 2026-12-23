@@ -1,24 +1,22 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import {
   ChevronDown,
   ChevronUp,
   GripVertical,
   Trash2,
+  Clock3,
+  Film,
+  Languages,
+  Music,
+  DoorOpen,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import ConfirmDialog from "@/components/ui/confirm-dialog"
 import { useConfirm } from "@/hooks/useConfirm"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-
-import type { AudioFile, Room, ScenarioStep } from "@/types"
+import type { AudioFile, AudioLanguage, Room, ScenarioStep } from "@/types"
+import type { VideoFile } from "@/api/video"
+import type { MediaHost } from "@/api/mediaHosts"
 import { t } from "@/i18n"
 import { formatTime } from "@/lib/audio"
 import { Input } from "@/components/ui/input"
@@ -28,10 +26,31 @@ interface Props {
   steps: ScenarioStep[]
   rooms: Room[]
   audioFiles: AudioFile[]
+  videoFiles: VideoFile[]
+  mediaHosts: MediaHost[]
   roomIdsWithoutOutputs: Set<string>
   onUpdateStep: (stepId: string, patch: Partial<ScenarioStep>) => void
   onRemoveStep: (stepId: string) => void
   onMoveStep: (fromIndex: number, toIndex: number) => void
+}
+
+function Field({
+  label,
+  children,
+  className = "",
+}: {
+  label: string
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <label className={`block min-w-0 space-y-1.5 ${className}`}>
+      <span className="block text-[11px] font-medium text-muted-foreground">
+        {label}
+      </span>
+      {children}
+    </label>
+  )
 }
 
 function StepDelayInput({
@@ -46,19 +65,11 @@ function StepDelayInput({
 
   const commit = () => {
     const nextDelay = Number(value)
-
-    if (
-      value.trim() === "" ||
-      !Number.isFinite(nextDelay) ||
-      nextDelay < 0
-    ) {
+    if (value.trim() === "" || !Number.isFinite(nextDelay) || nextDelay < 0) {
       setDraft({ delay, value: String(delay) })
       return
     }
-
-    if (nextDelay !== delay) {
-      onCommit(nextDelay)
-    }
+    if (nextDelay !== delay) onCommit(nextDelay)
   }
 
   return (
@@ -67,12 +78,10 @@ function StepDelayInput({
       min={0}
       step={1}
       value={value}
-      onChange={(event) =>
-        setDraft({ delay, value: event.currentTarget.value })
-      }
+      onChange={(event) => setDraft({ delay, value: event.currentTarget.value })}
       onBlur={commit}
       aria-label={t("scenarios.steps.delayBeforeStartSeconds")}
-      className="h-8 w-20 text-right text-xs tabular-nums"
+      className="h-9 w-full pr-7 text-xs tabular-nums"
     />
   )
 }
@@ -81,6 +90,8 @@ export default function ScenarioStepsTable({
   steps,
   rooms,
   audioFiles,
+  videoFiles,
+  mediaHosts,
   roomIdsWithoutOutputs,
   onUpdateStep,
   onRemoveStep,
@@ -91,20 +102,57 @@ export default function ScenarioStepsTable({
 
   const handleRoomChange = (step: ScenarioStep, roomId: string) => {
     const room = rooms.find((item) => item.id === roomId)
-
-    onUpdateStep(step.id, {
-      roomId,
-      roomName: room?.name ?? "",
-    })
+    onUpdateStep(step.id, { roomId, roomName: room?.name ?? "" })
   }
 
   const handleAudioChange = (step: ScenarioStep, fileId: string) => {
     const file = audioFiles.find((item) => item.id === fileId)
-
     onUpdateStep(step.id, {
       audioFileId: file?.id ?? null,
       file: file?.filename ?? "",
       duration: file?.duration ?? 0,
+      primaryLanguage: null,
+      audioTracks: [],
+      videoFileId: null,
+      videoName: "",
+      mediaHostId: null,
+      mediaHostName: "",
+      displayKey: null,
+      videoAudioMode: null,
+    })
+  }
+
+  const handleLanguageTrackChange = (step: ScenarioStep, languageCode: AudioLanguage, fileId: string) => {
+    const nextTracks = step.audioTracks.filter((track) => track.languageCode !== languageCode)
+    if (fileId !== "__none__") nextTracks.push({ languageCode, audioFileId: fileId })
+    const primaryTrack = nextTracks.find((track) => track.languageCode === step.primaryLanguage)
+    const primaryFile = audioFiles.find((file) => file.id === primaryTrack?.audioFileId)
+    const trackDuration = Math.max(0, ...nextTracks.map((track) =>
+      audioFiles.find((file) => file.id === track.audioFileId)?.duration ?? 0,
+    ))
+
+    onUpdateStep(step.id, {
+      audioTracks: nextTracks,
+      audioFileId: primaryFile?.id ?? null,
+      file: primaryFile?.filename ?? "",
+      duration: trackDuration,
+      translationAudioFileId: null,
+      translationFile: "",
+      translationDuration: 0,
+    })
+  }
+
+  const handlePrimaryLanguageChange = (step: ScenarioStep, languageCode: AudioLanguage) => {
+    const primaryTrack = step.audioTracks.find((track) => track.languageCode === languageCode)
+    const primaryFile = audioFiles.find((file) => file.id === primaryTrack?.audioFileId)
+    const trackDuration = Math.max(0, ...step.audioTracks.map((track) =>
+      audioFiles.find((file) => file.id === track.audioFileId)?.duration ?? 0,
+    ))
+    onUpdateStep(step.id, {
+      primaryLanguage: languageCode,
+      audioFileId: primaryFile?.id ?? null,
+      file: primaryFile?.filename ?? "",
+      duration: trackDuration,
     })
   }
 
@@ -115,164 +163,422 @@ export default function ScenarioStepsTable({
         <p className="mt-1 text-xs text-muted-foreground">
           {t("scenarios.steps.emptyDescription")}
         </p>
-        <ConfirmDialog
-          open={confirmation.open}
-          onOpenChange={(open) => {
-            if (!open) confirmation.close()
-          }}
-          title={confirmation.options?.title ?? ""}
-          description={confirmation.options?.description}
-          confirmLabel={confirmation.options?.confirmLabel}
-          cancelLabel={confirmation.options?.cancelLabel}
-          variant={confirmation.options?.variant}
-          loading={confirmation.loading}
-          onConfirm={confirmation.handleConfirm}
-        />
       </div>
     )
   }
 
   return (
     <>
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/40">
-              <TableHead className="w-10" />
-              <TableHead className="w-10">{t("scenarios.steps.step")}</TableHead>
-              <TableHead>{t("scenarios.steps.room")}</TableHead>
-              <TableHead>{t("scenarios.steps.audioFile")}</TableHead>
-              <TableHead>{t("scenarios.steps.translationAudio")}</TableHead>
-              <TableHead className="w-[120px]">
-                {t("scenarios.steps.delayBeforeStartSeconds")}
-              </TableHead>
-              <TableHead className="w-[100px]">
-                {t("scenarios.steps.duration")}
-              </TableHead>
-              <TableHead className="w-[90px]" />
-            </TableRow>
-          </TableHeader>
+      <div className="min-w-0 space-y-3">
+        {steps.map((step, index) => {
+          const selectedAudioId =
+            step.audioFileId ??
+            audioFiles.find((file) => file.filename === step.file)?.id ??
+            ""
+          const selectedHost = mediaHosts.find((host) => host.id === step.mediaHostId)
+          const selectedDisplay = selectedHost?.displays.find(
+            (display) => display.displayKey === step.displayKey,
+          )
+          const isVideoStep = Boolean(step.videoFileId)
+          const isMultilingualStep = step.audioTracks.length > 0 || step.primaryLanguage !== null
+          const videoAudioMode = step.videoAudioMode ?? "Muted"
+          const videoAudioModeLabel = {
+            Muted: t("scenarios.steps.videoAudioMuted"),
+            HostOutput: t("scenarios.steps.videoAudioHostOutput"),
+            RoomOutput: t("scenarios.steps.videoAudioRoomOutput"),
+          }[videoAudioMode]
+          const hasRoomOutputIssue =
+            Boolean(step.roomId) &&
+            (!isVideoStep || step.videoAudioMode === "RoomOutput") &&
+            roomIdsWithoutOutputs.has(step.roomId)
 
-          <TableBody>
-            {steps.map((step, index) => {
-              const selectedAudioId =
-                step.audioFileId ??
-                audioFiles.find((file) => file.filename === step.file)?.id ??
-                ""
-
-              return (
-                <TableRow
-                  key={step.id}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    event.preventDefault()
-                    if (draggedIndex === null || draggedIndex === index) return
-                    onMoveStep(draggedIndex, index)
-                    setDraggedIndex(null)
+          return (
+            <article
+              key={step.id}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault()
+                if (draggedIndex === null || draggedIndex === index) return
+                onMoveStep(draggedIndex, index)
+                setDraggedIndex(null)
+              }}
+              className={[
+                "min-w-0 overflow-hidden rounded-lg border bg-card transition-colors",
+                draggedIndex === index ? "border-primary bg-muted/40" : "border-border",
+              ].join(" ")}
+            >
+              <header className="flex min-w-0 items-center gap-2 border-b bg-muted/30 px-3 py-2">
+                <div
+                  draggable
+                  onDragStart={(event) => {
+                    setDraggedIndex(index)
+                    event.dataTransfer.effectAllowed = "move"
+                    event.dataTransfer.setData("text/plain", String(index))
                   }}
-                  className={draggedIndex === index ? "bg-muted/40" : undefined}
+                  onDragEnd={() => setDraggedIndex(null)}
+                  className="flex size-7 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing"
+                  title={t("scenarios.steps.dragHandle")}
+                  aria-label={t("scenarios.steps.dragHandle")}
                 >
-                  <TableCell>
-                    <div
-                      draggable
-                      onDragStart={(event) => {
-                        setDraggedIndex(index)
-                        event.dataTransfer.effectAllowed = "move"
-                        event.dataTransfer.setData("text/plain", String(index))
-                      }}
-                      onDragEnd={() => setDraggedIndex(null)}
-                      className="flex size-7 cursor-grab items-center justify-center rounded-md text-muted-foreground/60 hover:bg-muted hover:text-foreground active:cursor-grabbing"
-                      title={t("scenarios.steps.dragHandle")}
-                    >
-                      <GripVertical className="size-4" />
-                    </div>
-                  </TableCell>
+                  <GripVertical className="size-4" />
+                </div>
 
-                  <TableCell className="font-semibold text-muted-foreground text-center">
-                    {index + 1}
-                  </TableCell>
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-bold text-primary">
+                  {String(index + 1).padStart(2, "0")}
+                </div>
 
-                  <TableCell>
-                    <div className="min-w-[150px] space-y-1">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold">
+                    {rooms.find((room) => room.id === step.roomId)?.name ||
+                      (isVideoStep ? step.videoName : step.file) ||
+                      `${t("scenarios.steps.step")} ${index + 1}`}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {formatTime(step.duration)}
+                    {step.delay > 0 ? ` · +${step.delay} ${t("scenarios.steps.delayBeforeStartSeconds")}` : ""}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    disabled={index === 0}
+                    onClick={() => onMoveStep(index, index - 1)}
+                  >
+                    <ChevronUp className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    disabled={index === steps.length - 1}
+                    onClick={() => onMoveStep(index, index + 1)}
+                  >
+                    <ChevronDown className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 text-destructive hover:text-destructive"
+                    onClick={() =>
+                      confirmation.confirm({
+                        title: t("scenarios.steps.deleteTitle"),
+                        description: t("scenarios.steps.deleteDescription", { number: index + 1 }),
+                        variant: "destructive",
+                        onConfirm: () => onRemoveStep(step.id),
+                      })
+                    }
+                    aria-label={t("scenarios.steps.deleteTitle")}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              </header>
+
+              <div className="min-w-0 space-y-3 p-3">
+                <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                  <DoorOpen className="size-3.5" />
+                  {t("scenarios.steps.room")}
+                </div>
+
+                <Field label={t("scenarios.steps.room")}>
+                  <Select
+                    value={step.roomId || undefined}
+                    disabled={isVideoStep && step.videoAudioMode !== "RoomOutput"}
+                    onValueChange={(roomId) => {
+                      if (roomId != null) handleRoomChange(step, roomId)
+                    }}
+                  >
+                    <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.room")}>
+                      <SelectValue placeholder={t("scenarios.steps.chooseRoom")}>
+                        {rooms.find((room) => room.id === step.roomId)?.name ?? t("scenarios.steps.chooseRoom")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {rooms.map((room) => (
+                        <SelectItem key={room.id} value={room.id}>{room.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {isVideoStep && step.videoAudioMode !== "RoomOutput" ? (
+                    <span className="block text-[10px] text-muted-foreground">{t("scenarios.steps.roomNotRequired")}</span>
+                  ) : null}
+                  {hasRoomOutputIssue && (
+                    <span className="block text-[10px] text-destructive" role="status">
+                      {t("scenarios.validation.roomOutputHint")}
+                    </span>
+                  )}
+                </Field>
+
+                <div className="border-t pt-3">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                    <Music className="size-3.5" />
+                    {t("scenarios.steps.audioFile")}
+                  </div>
+                  <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+                    {!isMultilingualStep && <Field label={t("scenarios.steps.audioFile")}>
                       <Select
-                        value={step.roomId || undefined}
-                        onValueChange={(roomId) => {
-                          if (roomId == null) return
-                          handleRoomChange(step, roomId)
+                        value={selectedAudioId || undefined}
+                        disabled={isMultilingualStep}
+                        onValueChange={(fileId) => {
+                          if (fileId != null) handleAudioChange(step, fileId)
                         }}
                       >
-                        <SelectTrigger
-                          className="h-8 w-full min-w-[150px] text-xs"
-                          aria-label={t("scenarios.steps.room")}
-                        >
-                          <SelectValue placeholder={t("scenarios.steps.chooseRoom")}>
-                            {rooms.find((room) => room.id === step.roomId)?.name ??
-                              t("scenarios.steps.chooseRoom")}
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.audioFile")}>
+                          <SelectValue placeholder={t("scenarios.steps.chooseAudioFile")}>
+                            {audioFiles.find((file) => file.id === selectedAudioId)?.name ?? t("scenarios.steps.chooseAudioFile")}
                           </SelectValue>
                         </SelectTrigger>
-
                         <SelectContent>
-                          {rooms.map((room) => (
-                            <SelectItem key={room.id} value={room.id}>
-                              {room.name}
+                          {audioFiles.map((file) => (
+                            <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>}
+                  </div>
+                </div>
+
+                {!isVideoStep && (
+                  <Field label={t("scenarios.steps.audioMode")}>
+                    <Select
+                      value={isMultilingualStep ? "multilingual" : "single"}
+                      onValueChange={(value) => {
+                        if (value === "multilingual") {
+                          onUpdateStep(step.id, {
+                            primaryLanguage: step.primaryLanguage ?? "ru",
+                            audioTracks: step.audioTracks,
+                            audioFileId: null,
+                            file: "",
+                            duration: 0,
+                            translationAudioFileId: null,
+                            translationFile: "",
+                            translationDuration: 0,
+                          })
+                        } else {
+                          onUpdateStep(step.id, {
+                            primaryLanguage: null,
+                            audioTracks: [],
+                            audioFileId: null,
+                            file: "",
+                            duration: 0,
+                          })
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="h-9 w-full text-xs">
+                        <SelectValue>{isMultilingualStep ? t("scenarios.steps.threeTracks") : t("scenarios.steps.singleTrack")}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="single">{t("scenarios.steps.singleTrack")}</SelectItem>
+                        <SelectItem value="multilingual">RU + KZ + EN</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+
+                {isMultilingualStep && (
+                  <div className="space-y-3 rounded-md border border-primary/20 bg-primary/5 p-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold">
+                      <Languages className="size-3.5" />
+                      {t("scenarios.steps.languageVersions")}
+                    </div>
+                    <Field label={t("scenarios.steps.primaryRoomLanguage")}>
+                      <Select
+                        value={step.primaryLanguage ?? "ru"}
+                        onValueChange={(value) => {
+                          if (value === "ru" || value === "kk" || value === "en") handlePrimaryLanguageChange(step, value)
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full text-xs">
+                          <SelectValue>{step.primaryLanguage === "kk" ? t("common.languageKazakh") : step.primaryLanguage === "en" ? t("common.languageEnglish") : t("common.languageRussian")}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ru">{t("scenarios.steps.languageRoomLabel", { language: t("common.languageRussian") })}</SelectItem>
+                          <SelectItem value="kk">{t("scenarios.steps.languageRoomLabel", { language: t("common.languageKazakh") })}</SelectItem>
+                          <SelectItem value="en">{t("scenarios.steps.languageRoomLabel", { language: t("common.languageEnglish") })}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-3">
+                      {([
+                        ["ru", t("common.languageRussian"), "Transmitter RU"],
+                        ["kk", t("common.languageKazakh"), "Transmitter KZ"],
+                        ["en", t("common.languageEnglish"), "Transmitter EN"],
+                      ] as const).map(([languageCode, label, route]) => {
+                        const selectedTrack = step.audioTracks.find((track) => track.languageCode === languageCode)
+                        const isPrimary = step.primaryLanguage === languageCode
+                        return (
+                          <Field key={languageCode} label={`${label} · ${isPrimary ? t("scenarios.steps.primaryAudio") : route}`}>
+                            <Select
+                              value={selectedTrack?.audioFileId ?? "__none__"}
+                              onValueChange={(fileId) => handleLanguageTrackChange(step, languageCode, fileId ?? "__none__")}
+                            >
+                              <SelectTrigger className="h-9 w-full text-xs">
+                                <SelectValue>{audioFiles.find((file) => file.id === selectedTrack?.audioFileId)?.name ?? t("scenarios.steps.chooseAudioFile")}</SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="__none__">{t("scenarios.steps.notSelected")}</SelectItem>
+                                {audioFiles.map((file) => (
+                                  <SelectItem
+                                    key={file.id}
+                                    value={file.id}
+                                    disabled={step.audioTracks.some((track) => track.languageCode !== languageCode && track.audioFileId === file.id)}
+                                  >{file.name}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </Field>
+                        )
+                      })}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">{t("scenarios.steps.languageRoutingHint")}</p>
+                  </div>
+                )}
+
+                <div className="border-t pt-3">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                    <Film className="size-3.5" />
+                    {t("scenarios.steps.videoFile")}
+                  </div>
+                  <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+                    <Field label={t("scenarios.steps.videoFile")}>
+                      <Select
+                        value={step.videoFileId ?? "__none__"}
+                        onValueChange={(videoId) => {
+                          if (videoId == null) return
+                          if (videoId === "__none__") {
+                            if (!step.videoFileId) return
+                            onUpdateStep(step.id, {
+                              videoFileId: null,
+                              videoName: "",
+                              duration: 0,
+                              mediaHostId: null,
+                              mediaHostName: "",
+                              displayKey: null,
+                              videoAudioMode: null,
+                            })
+                            return
+                          }
+                          const video = videoFiles.find((item) => item.id === videoId)
+                          onUpdateStep(step.id, {
+                            videoFileId: video?.id ?? null,
+                            videoName: video?.name ?? "",
+                            duration: video?.durationMs ? video.durationMs / 1000 : 0,
+                            audioFileId: null,
+                            file: "",
+                            translationAudioFileId: null,
+                            translationFile: "",
+                            translationDuration: 0,
+                            primaryLanguage: null,
+                            audioTracks: [],
+                            videoAudioMode: video ? (step.videoAudioMode ?? "Muted") : null,
+                          })
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.videoFile")}>
+                          <SelectValue>
+                            {videoFiles.find((file) => file.id === step.videoFileId)?.name ?? t("scenarios.steps.chooseVideoFile")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">{t("scenarios.steps.noVideo")}</SelectItem>
+                          {videoFiles.map((file) => (
+                            <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <Field label={t("scenarios.steps.videoAudioMode")}>
+                      <Select
+                        value={videoAudioMode}
+                        disabled={!isVideoStep}
+                        onValueChange={(mode) => {
+                          if (mode != null) onUpdateStep(step.id, { videoAudioMode: mode as ScenarioStep["videoAudioMode"] })
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.videoAudioMode")}>
+                          <SelectValue>{videoAudioModeLabel}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Muted">{t("scenarios.steps.videoAudioMuted")}</SelectItem>
+                          <SelectItem value="HostOutput">{t("scenarios.steps.videoAudioHostOutput")}</SelectItem>
+                          <SelectItem value="RoomOutput">{t("scenarios.steps.videoAudioRoomOutput")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <Field label={t("scenarios.steps.mediaHost")}>
+                      <Select
+                        value={step.mediaHostId ?? "__none__"}
+                        disabled={!isVideoStep}
+                        onValueChange={(hostId) => {
+                          if (hostId == null) return
+                          const host = mediaHosts.find((item) => item.id === hostId)
+                          onUpdateStep(step.id, {
+                            mediaHostId: host?.id ?? null,
+                            mediaHostName: host?.name ?? "",
+                            displayKey: null,
+                          })
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.mediaHost")}>
+                          <SelectValue>{selectedHost?.name ?? t("scenarios.steps.chooseMediaHost")}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">{t("scenarios.steps.chooseMediaHost")}</SelectItem>
+                          {mediaHosts.map((host) => (
+                            <SelectItem key={host.id} value={host.id}>{host.name} · {host.status}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <Field label={t("scenarios.steps.display")}>
+                      <Select
+                        value={step.displayKey ?? "__none__"}
+                        disabled={!isVideoStep || !step.mediaHostId}
+                        onValueChange={(displayKey) => {
+                          if (displayKey != null) onUpdateStep(step.id, { displayKey: displayKey === "__none__" ? null : displayKey })
+                        }}
+                      >
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.display")}>
+                          <SelectValue>{selectedDisplay?.friendlyName ?? t("scenarios.steps.chooseDisplay")}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">{t("scenarios.steps.chooseDisplay")}</SelectItem>
+                          {selectedHost?.displays.map((display) => (
+                            <SelectItem key={display.id} value={display.displayKey}>
+                              {display.friendlyName || display.deviceName} · {display.width}×{display.height}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
+                    </Field>
+                  </div>
+                </div>
 
-                      {step.roomId && roomIdsWithoutOutputs.has(step.roomId) && (
-                        <p
-                          className="text-[10px] leading-tight text-destructive"
-                          role="status"
-                        >
-                          {t("scenarios.validation.roomOutputHint")}
-                        </p>
-                      )}
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <Select
-                      value={selectedAudioId || undefined}
-                      onValueChange={(fileId) => {
-                        if (fileId == null) return
-                        handleAudioChange(step, fileId)
-                      }}
-                    >
-                      <SelectTrigger
-                        className="h-8 w-full min-w-[180px] text-xs"
-                        aria-label={t("scenarios.steps.audioFile")}
-                      >
-                        <SelectValue placeholder={t("scenarios.steps.chooseAudioFile")}>
-                          {audioFiles.find((file) => file.id === selectedAudioId)
-                            ? (() => {
-                                const file = audioFiles.find(
-                                  (item) => item.id === selectedAudioId,
-                                )!
-                                return `${file.name}`
-                              })()
-                            : t("scenarios.steps.chooseAudioFile")}
-                        </SelectValue>
-                      </SelectTrigger>
-
-                      <SelectContent>
-                        {audioFiles.map((file) => (
-                          <SelectItem key={file.id} value={file.id}>
-                            {file.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="min-w-[170px] space-y-1">
+                <div className="border-t pt-3">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
+                    <Languages className="size-3.5" />
+                    {t("scenarios.steps.translationAudio")}
+                  </div>
+                
+                  <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+                    
+                    {!isMultilingualStep && <Field label={t("scenarios.steps.translationAudio")} className="sm:col-span-1">
                       <Select
                         value={step.translationAudioFileId ?? "__none__"}
+                        disabled={isVideoStep || isMultilingualStep}
                         onValueChange={(fileId) => {
-                          const selected = fileId === "__none__"
-                            ? undefined
-                            : audioFiles.find((file) => file.id === fileId)
+                          if (fileId == null) return
+                          const selected = fileId === "__none__" ? undefined : audioFiles.find((file) => file.id === fileId)
                           onUpdateStep(step.id, {
                             translationAudioFileId: selected?.id ?? null,
                             translationFile: selected?.filename ?? "",
@@ -280,10 +586,7 @@ export default function ScenarioStepsTable({
                           })
                         }}
                       >
-                        <SelectTrigger
-                          className="h-8 w-full min-w-[170px] text-xs"
-                          aria-label={t("scenarios.steps.translationAudio")}
-                        >
+                        <SelectTrigger className="h-9 w-full min-w-0 text-xs" aria-label={t("scenarios.steps.translationAudio")}>
                           <SelectValue>
                             {step.translationAudioFileId
                               ? audioFiles.find((file) => file.id === step.translationAudioFileId)?.name ?? t("scenarios.steps.translationFileUnavailable")
@@ -293,86 +596,40 @@ export default function ScenarioStepsTable({
                         <SelectContent>
                           <SelectItem value="__none__">{t("scenarios.steps.noTranslation")}</SelectItem>
                           {audioFiles.map((file) => (
-                            <SelectItem key={file.id} value={file.id}>
-                              {file.name}
-                            </SelectItem>
+                            <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      {step.translationAudioFileId && step.duration > 0 && step.translationDuration > 0 && Math.abs(step.duration - step.translationDuration) >= 1 && (
-                        <p className="flex items-center gap-1 text-[10px] leading-tight text-amber-600 dark:text-amber-400" role="status">
-                          <span aria-hidden="true">⚠</span>
-                          {t("scenarios.steps.durationMismatch", {
-                            seconds: Math.round(Math.abs(step.duration - step.translationDuration)),
-                          })}
-                        </p>
-                      )}
-                    </div>
-                  </TableCell>
+                      {step.translationAudioFileId && step.duration > 0 && step.translationDuration > 0 &&
+                        Math.abs(step.duration - step.translationDuration) >= 1 && (
+                          <span className="block text-[10px] text-amber-600 dark:text-amber-400" role="status">
+                            ⚠ {t("scenarios.steps.durationMismatch", {
+                              seconds: Math.round(Math.abs(step.duration - step.translationDuration)),
+                            })}
+                          </span>
+                        )}
+                    </Field>}
 
-                  <TableCell>
-                    <div className="flex min-w-[100px] items-center gap-2">
-                      <StepDelayInput
-                        delay={step.delay}
-                        onCommit={(delay) =>
-                          onUpdateStep(step.id, { delay })
-                        }
-                      />
-                      <span className="shrink-0 text-xs text-muted-foreground">с</span>
-                    </div>
-                  </TableCell>
+                    <Field label={t("scenarios.steps.delayBeforeStartSeconds")}>
+                      <div className="relative">
+                        <StepDelayInput delay={step.delay} onCommit={(delay) => onUpdateStep(step.id, { delay })} />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">{t("common.secondsShort")}</span>
+                      </div>
+                    </Field>
 
-                  <TableCell className="text-xs text-muted-foreground">
-                    {formatTime(step.duration)}
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-0.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-7"
-                        disabled={index === 0}
-                        onClick={() => onMoveStep(index, index - 1)}
-                      >
-                        <ChevronUp className="size-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-7"
-                        disabled={index === steps.length - 1}
-                        onClick={() => onMoveStep(index, index + 1)}
-                      >
-                        <ChevronDown className="size-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-7 text-destructive hover:text-destructive"
-                        onClick={() =>
-                          confirmation.confirm({
-                            title: t("scenarios.steps.deleteTitle"),
-                            description: t("scenarios.steps.deleteDescription", {
-                              number: index + 1,
-                            }),
-                            variant: "destructive",
-                            onConfirm: () => onRemoveStep(step.id),
-                          })
-                        }
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
+                    <div className="min-w-0">
+                      <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">{t("scenarios.steps.duration")}</div>
+                      <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/30 px-3 text-xs tabular-nums">
+                        <Clock3 className="size-3.5 text-muted-foreground" />
+                        <span className="font-semibold">{formatTime(step.duration)}</span>
+                      </div>
                     </div>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
+                  </div>
+                </div>
+              </div>
+            </article>
+          )
+        })}
       </div>
 
       <ConfirmDialog

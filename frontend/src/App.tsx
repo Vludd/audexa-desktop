@@ -17,6 +17,8 @@ import { useSchedule } from "./hooks/useSchedule"
 import { usePlayback } from "./hooks/usePlayback"
 import { playbackApi } from "./api/playback"
 import { useLogs } from "./hooks/useLogs"
+import { useMediaHosts } from "./hooks/useMediaHosts"
+import { useVideoFiles, VIDEO_FILES_QUERY_KEY } from "./hooks/useVideoFiles"
 
 import Sidebar from "./components/Sidebar"
 import Toaster from "./components/ui/Toaster"
@@ -27,9 +29,10 @@ import Dashboard from "./pages/Dashboard"
 import Rooms from "./pages/Rooms"
 import Scenarios from "./pages/Scenarios"
 import Schedule from "./pages/Schedule"
-import AudioFiles from "./pages/AudioFiles"
+import MediaLibrary from "./pages/MediaLibrary"
 import Settings from "./pages/Settings"
 import Logs from "./pages/Logs"
+import MediaHosts from "./pages/MediaHosts"
 
 const ONBOARDING_SEEN_KEY = "audexa.onboarding.seen.v1"
 
@@ -86,6 +89,8 @@ export default function App() {
   const { data: playback, sessions: playbackSessions } = usePlayback()
 
   const { files: audioFiles } = useAudioFiles({})
+  const { data: mediaHosts = [] } = useMediaHosts()
+  const { files: videoFiles } = useVideoFiles()
 
   const {
     rooms,
@@ -132,6 +137,8 @@ export default function App() {
   } = useScenarios({
     rooms,
     audioFiles,
+    videoFiles,
+    mediaHosts,
   })
 
   const {
@@ -172,23 +179,23 @@ export default function App() {
               playbackSessions={playbackSessions}
               onPauseSession={(sessionId) => {
                 void playbackApi.pauseSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось приостановить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.pauseScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onResumeSession={(sessionId) => {
                 void playbackApi.resumeSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось продолжить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.resumeScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onStopSession={(sessionId) => {
                 void playbackApi.stopSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось остановить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.stopScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onPause={pauseRoom}
               onResume={() => {
                 void playbackApi.resume().catch((error) =>
-                  toast.error("Не удалось продолжить воспроизведение", {
+                  toast.error(t("common.resumePlaybackFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   }),
                 )
@@ -197,7 +204,7 @@ export default function App() {
                 void playbackApi.skipStep(sessionId, stepNumber)
                   .then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] }))
                   .catch((error) =>
-                    toast.error("Не удалось пропустить шаг", {
+                    toast.error(t("common.skipStepFailed"), {
                       description: error instanceof Error ? error.message : String(error),
                     }),
                   )
@@ -208,7 +215,7 @@ export default function App() {
                   const nextState = await playbackApi.setRoomVolume(roomId, volume)
                   queryClient.setQueryData(["playback"], nextState)
                 } catch (error) {
-                  toast.error("Не удалось изменить громкость", {
+                  toast.error(t("common.volumeChangeFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   })
                   throw error
@@ -220,7 +227,7 @@ export default function App() {
                   const nextState = await playbackApi.setAudioGain(audioFileId, gainDb)
                   queryClient.setQueryData(["playback"], nextState)
                 } catch (error) {
-                  toast.error("Не удалось изменить усиление", {
+                  toast.error(t("common.gainChangeFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   })
                   throw error
@@ -273,12 +280,14 @@ export default function App() {
               onRetrySave={retrySaveScenario}
               rooms={rooms}
               audioFiles={audioFiles}
+              videoFiles={videoFiles}
+              mediaHosts={mediaHosts}
               onPlay={playScenario}
               onStop={stopScenario}
               onPause={pauseRoom}
               onResume={() => {
                 void playbackApi.resume().catch((error) =>
-                  toast.error("Не удалось продолжить воспроизведение", {
+                  toast.error(t("common.resumePlaybackFailed"), {
                     description: error instanceof Error ? error.message : String(error),
                   }),
                 )
@@ -287,12 +296,12 @@ export default function App() {
               playbackSessions={playbackSessions}
               onPauseSession={(sessionId) => {
                 void playbackApi.pauseSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось приостановить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.pauseScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onResumeSession={(sessionId) => {
                 void playbackApi.resumeSession(sessionId).then(() => queryClient.invalidateQueries({ queryKey: ["playback-sessions"] })).catch((error) =>
-                  toast.error("Не удалось продолжить сценарий", { description: error instanceof Error ? error.message : String(error) }),
+                  toast.error(t("common.resumeScenarioFailed"), { description: error instanceof Error ? error.message : String(error) }),
                 )
               }}
               onCreate={createScenario}
@@ -342,12 +351,23 @@ export default function App() {
             />
           )}
 
-          {page === "audiofiles" && (
-            <AudioFiles
+          {page === "medialibrary" && (
+            <MediaLibrary
+              audioFileCount={audioFiles.length}
               connectionState={connectionState}
               onRetry={() => {
                 void queryClient.invalidateQueries({ queryKey: ["audio-files"] })
+                void queryClient.invalidateQueries({ queryKey: VIDEO_FILES_QUERY_KEY })
               }}
+            />
+          )}
+
+          {page === "mediahosts" && (
+            <MediaHosts 
+              connectionState={connectionState}
+              onRetry={() => { 
+                void queryClient.invalidateQueries({ queryKey: ["media-hosts"] }) 
+              }} 
             />
           )}
 

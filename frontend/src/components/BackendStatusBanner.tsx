@@ -58,7 +58,7 @@ export default function BackendStatusBanner({
                   : "animate-pulse bg-amber-500"
               }`}
             />
-            {isOffline ? "Offline" : "Reconnecting"}
+            {isOffline ? t("common.offline") : t("common.backendReconnecting")}
           </span>
         </div>
 
@@ -72,6 +72,7 @@ export default function BackendStatusBanner({
         size="sm"
         variant="outline"
         onClick={onRetry}
+        hidden
         className="h-8 shrink-0 gap-2 px-2.5 text-xs sm:px-3"
       >
         <RotateCcw className="size-3.5" />

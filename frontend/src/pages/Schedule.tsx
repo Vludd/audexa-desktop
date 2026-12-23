@@ -221,9 +221,9 @@ export default function Schedule({
     if (controlsBlocked || !selectedItem) return
     try {
       await playbackApi.startScenario(selectedItem.scenarioId)
-      toast.success(`Сценарий «${selectedItem.scenarioName}» запущен`)
+      toast.success(t("schedule.notifications.started", { name: selectedItem.scenarioName }))
     } catch (error) {
-      toast.error("Не удалось запустить сценарий", {
+      toast.error(t("schedule.notifications.startFailed"), {
         description: error instanceof Error ? error.message : String(error),
       })
     }
@@ -234,8 +234,8 @@ export default function Schedule({
     const scenario = scenarios.find((item) => item.id === selectedItem.scenarioId)
 
     if (!scenario) {
-      toast.error("Расписание некорректно", {
-        description: "Сценарий, привязанный к расписанию, не найден.",
+      toast.error(t("schedule.notifications.invalid"), {
+        description: t("schedule.notifications.linkedScenarioNotFound"),
       })
       return
     }
@@ -243,16 +243,16 @@ export default function Schedule({
     try {
       const result = await scenariosApi.validate(scenario.id)
       if (result.valid) {
-        toast.success("Расписание готово к запуску", {
-          description: `Сценарий «${scenario.name}» прошёл проверку.`,
+        toast.success(t("schedule.notifications.ready"), {
+          description: t("schedule.notifications.readyDescription", { name: scenario.name }),
         })
       } else {
-        toast.error("Расписание не готово", {
+        toast.error(t("schedule.notifications.notReady"), {
           description: result.errors.join(" "),
         })
       }
     } catch (error) {
-      toast.error("Не удалось проверить расписание", {
+      toast.error(t("schedule.notifications.checkFailed"), {
         description: error instanceof Error ? error.message : String(error),
       })
     }

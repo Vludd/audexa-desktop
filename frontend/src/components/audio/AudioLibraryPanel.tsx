@@ -9,7 +9,6 @@ import {
   X,
 } from "lucide-react"
 
-import Header from "@/components/Header"
 import { t } from "@/i18n"
 import AudioToolbar, { ALL_FILE_TYPES } from "@/components/audio/AudioToolbar"
 import AudioTable from "@/components/audio/AudioTable"
@@ -30,14 +29,13 @@ import { Input } from "@/components/ui/input"
 import { useConfirm } from "@/hooks/useConfirm"
 import { useAudioFiles } from "@/hooks/useAudioFiles"
 import { useFilePicker } from "@/hooks/useFilePicker"
-import BackendStatusBanner from "@/components/BackendStatusBanner"
 
 interface Props {
   connectionState: BackendConnectionState
   onRetry?: () => void
 }
 
-export default function AudioFiles({ connectionState, onRetry }: Props) {
+export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
   const audio = useAudioFiles({})
 
   const filePicker = useFilePicker({
@@ -166,16 +164,6 @@ export default function AudioFiles({ connectionState, onRetry }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <Header
-        title={t("pages.audioFiles.title")}
-        subtitle={t("pages.audioFiles.subtitle")}
-      />
-
-      <BackendStatusBanner
-        connectionState={connectionState}
-        onRetry={() => { void onRetry?.() }}
-      />
-
       <div inert={controlsBlocked} aria-disabled={controlsBlocked || undefined} className="shrink-0">
         <AudioToolbar
           query={audio.query}

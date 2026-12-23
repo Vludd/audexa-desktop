@@ -14,20 +14,20 @@ interface Props {
 export default function StatusBar({ status, connectionState, onNavigate }: Props) {
   const stateText =
     connectionState === "offline"
-      ? "BACKEND OFFLINE"
+      ? t("dashboard.backendOffline")
       : connectionState === "reconnecting"
-        ? "BACKEND RECONNECTING"
+        ? t("dashboard.backendReconnectingLong")
         : status.state === "ready"
         ? t("common.online")
         : status.state === "degraded"
-          ? "DEGRADED"
+          ? t("dashboard.degraded")
           : status.state === "initializing"
-            ? "INIT"
+            ? t("dashboard.initializing")
             : status.state === "unconfigured"
-              ? "UNCONFIGURED"
+              ? t("dashboard.unconfigured")
               : status.state === "disconnected"
-                ? "DEVICE OFFLINE"
-                : "ERROR"
+                ? t("dashboard.deviceOffline")
+                : t("dashboard.error")
 
   const stateClass =
     connectionState === "offline" ||

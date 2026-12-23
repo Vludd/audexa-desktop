@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react"
 import type { BackendConnectionState } from "@/api/client"
 
 import type { AudioFile, Room, Scenario, ScenarioStep } from "@/types"
+import type { VideoFile } from "@/api/video"
+import type { MediaHost } from "@/api/mediaHosts"
 import type { PlaybackSession, PlaybackState } from "@/api/playback"
 import Header from "@/components/Header"
 import { t } from "@/i18n"
@@ -23,6 +25,8 @@ interface Props {
   onRetrySave: (id: string) => void
   rooms: Room[]
   audioFiles: AudioFile[]
+  videoFiles: VideoFile[]
+  mediaHosts: MediaHost[]
   onPlay: (id: string) => void | Promise<void>
   onStop: (scenarioId: string) => void
   onPause: () => void
@@ -69,6 +73,8 @@ export default function Scenarios({
   onRetrySave,
   rooms,
   audioFiles,
+  videoFiles,
+  mediaHosts,
   onPlay,
   onStop,
   onPause,
@@ -213,14 +219,14 @@ export default function Scenarios({
         <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
           {isLoading && scenarios.length === 0 ? (
             <div className="flex min-w-0 flex-1 items-center justify-center">
-              <p className="text-sm text-muted-foreground">Загрузка сценариев…</p>
+              <p className="text-sm text-muted-foreground">{t("scenarios.loading")}</p>
             </div>
           ) : error != null && scenarios.length === 0 ? (
             <div className="flex min-w-0 flex-1 items-center justify-center">
               <div className="text-center">
-                <p className="text-sm font-medium">Не удалось загрузить сценарии</p>
+                <p className="text-sm font-medium">{t("scenarios.loadFailed")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {error instanceof Error ? error.message : "Проверьте соединение с backend."}
+                  {error instanceof Error ? error.message : t("scenarios.backendCheck")}
                 </p>
                 {onRetry && (
                   <button
@@ -228,7 +234,7 @@ export default function Scenarios({
                     className="mt-3 text-xs font-medium underline underline-offset-4"
                     onClick={onRetry}
                   >
-                    Повторить
+                    {t("common.retry")}
                   </button>
                 )}
               </div>
@@ -244,6 +250,8 @@ export default function Scenarios({
               onRetrySave={() => onRetrySave(scenario.id)}
               rooms={rooms}
               audioFiles={audioFiles}
+              videoFiles={videoFiles}
+              mediaHosts={mediaHosts}
               onUpdate={onUpdate}
               onOpenSettings={() => {
                 setSettingsMode("edit")

@@ -17,6 +17,86 @@ namespace audexa_backend.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.19");
 
+            modelBuilder.Entity("audexa_backend.Models.MediaHost", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<string>("AgentVersion").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("IpAddress").HasColumnType("TEXT");
+                    b.Property<DateTime>("LastSeenAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("MachineName").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(16).HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.ToTable("MediaHosts");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.MediaHostPairing", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<string>("CodeHash").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("TEXT");
+                    b.Property<DateTime>("ExpiresAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("HostName").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<DateTime?>("RevokedAtUtc").HasColumnType("TEXT");
+                    b.Property<DateTime?>("UsedAtUtc").HasColumnType("TEXT");
+                    b.Property<int>("FailedAttempts").HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.HasIndex("CodeHash").IsUnique();
+                    b.ToTable("MediaHostPairings");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.MediaHostCredential", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+                    b.Property<DateTime?>("LastUsedAtUtc").HasColumnType("TEXT");
+                    b.Property<Guid>("MediaHostId").HasColumnType("TEXT");
+                    b.Property<DateTime?>("RevokedAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("SecretHash").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("MediaHostId", "RevokedAtUtc");
+                    b.HasIndex("SecretHash").IsUnique();
+                    b.ToTable("MediaHostCredentials");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.DisplayDevice", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<string>("DeviceName").IsRequired().HasMaxLength(256).HasColumnType("TEXT");
+                    b.Property<string>("DisplayKey").IsRequired().HasMaxLength(256).HasColumnType("TEXT");
+                    b.Property<string>("FriendlyName").IsRequired().HasMaxLength(256).HasColumnType("TEXT");
+                    b.Property<int>("Height").HasColumnType("INTEGER");
+                    b.Property<bool>("IsPrimary").HasColumnType("INTEGER");
+                    b.Property<Guid>("MediaHostId").HasColumnType("TEXT");
+                    b.Property<int>("RefreshRate").HasColumnType("INTEGER");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("TEXT");
+                    b.Property<int>("Width").HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.HasIndex("MediaHostId", "DisplayKey").IsUnique();
+                    b.ToTable("DisplayDevices");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.VideoFile", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<long?>("DurationMs").HasColumnType("INTEGER");
+                    b.Property<string>("FileName").IsRequired().HasMaxLength(255).HasColumnType("TEXT");
+                    b.Property<string>("Format").IsRequired().HasMaxLength(16).HasColumnType("TEXT");
+                    b.Property<int>("GainDb").ValueGeneratedOnAdd().HasDefaultValue(0).HasColumnType("INTEGER");
+                    b.Property<int?>("Height").HasColumnType("INTEGER");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(255).HasColumnType("TEXT");
+                    b.Property<string>("Sha256").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.Property<long>("Size").HasColumnType("INTEGER");
+                    b.Property<string>("StorageFileName").IsRequired().HasMaxLength(80).HasColumnType("TEXT");
+                    b.Property<int?>("Width").HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.HasIndex("CreatedAt");
+                    b.ToTable("VideoFiles");
+                });
+
             modelBuilder.Entity("audexa_backend.Models.AudioConfiguration", b =>
                 {
                     b.Property<Guid>("Id")
@@ -38,6 +118,22 @@ namespace audexa_backend.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("AudioConfigurations");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.TranslationRoute", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<Guid>("AudioConfigurationId").HasColumnType("TEXT");
+                    b.Property<string>("LanguageCode").IsRequired().HasMaxLength(8).HasColumnType("TEXT");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+                    b.Property<string>("TransmitterName").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+                    b.Property<string>("RfChannel").HasMaxLength(32).HasColumnType("TEXT");
+                    b.Property<string>("OutputId").IsRequired().HasMaxLength(128).HasColumnType("TEXT");
+                    b.Property<bool>("IsEnabled").HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.HasIndex("AudioConfigurationId", "LanguageCode").IsUnique();
+                    b.HasIndex("AudioConfigurationId", "OutputId").IsUnique();
+                    b.ToTable("TranslationRoutes");
                 });
 
             modelBuilder.Entity("audexa_backend.Models.AudioFile", b =>
@@ -153,7 +249,17 @@ namespace audexa_backend.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("RoomId")
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("VideoFileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("MediaHostId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VideoAudioMode")
+                        .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -234,13 +340,33 @@ namespace audexa_backend.Migrations
                     b.ToTable("Scenarios");
                 });
 
+            modelBuilder.Entity("audexa_backend.Models.ScenarioStepAudioTrack", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<Guid>("ScenarioStepId").HasColumnType("TEXT");
+                    b.Property<string>("LanguageCode").IsRequired().HasMaxLength(8).HasColumnType("TEXT");
+                    b.Property<Guid>("AudioFileId").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("AudioFileId");
+                    b.HasIndex("ScenarioStepId", "LanguageCode").IsUnique();
+                    b.ToTable("ScenarioStepAudioTracks");
+                });
+
             modelBuilder.Entity("audexa_backend.Models.ScenarioStep", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("AudioFileId")
+                    b.Property<Guid?>("AudioFileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PrimaryLanguage")
+                        .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("DelayMs")
@@ -251,7 +377,17 @@ namespace audexa_backend.Migrations
                     b.Property<int>("Order")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("RoomId")
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("VideoFileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("MediaHostId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VideoAudioMode")
+                        .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("ScenarioId")
@@ -271,7 +407,37 @@ namespace audexa_backend.Migrations
 
                     b.HasIndex("TranslationAudioFileId");
 
+                    b.HasIndex("VideoFileId");
+
+                    b.HasIndex("MediaHostId");
+
                     b.ToTable("ScenarioSteps");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.TranslationRoute", b =>
+                {
+                    b.HasOne("audexa_backend.Models.AudioConfiguration", "AudioConfiguration")
+                        .WithMany("TranslationRoutes")
+                        .HasForeignKey("AudioConfigurationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("AudioConfiguration");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.ScenarioStepAudioTrack", b =>
+                {
+                    b.HasOne("audexa_backend.Models.AudioFile", "AudioFile")
+                        .WithMany()
+                        .HasForeignKey("AudioFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                    b.HasOne("audexa_backend.Models.ScenarioStep", "ScenarioStep")
+                        .WithMany("AudioTracks")
+                        .HasForeignKey("ScenarioStepId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("AudioFile");
+                    b.Navigation("ScenarioStep");
                 });
 
             modelBuilder.Entity("audexa_backend.Models.OutputMapping", b =>
@@ -307,14 +473,22 @@ namespace audexa_backend.Migrations
                     b.HasOne("audexa_backend.Models.AudioFile", "AudioFile")
                         .WithMany()
                         .HasForeignKey("AudioFileId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("audexa_backend.Models.Room", "Room")
                         .WithMany()
                         .HasForeignKey("RoomId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("audexa_backend.Models.VideoFile", "VideoFile")
+                        .WithMany()
+                        .HasForeignKey("VideoFileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("audexa_backend.Models.MediaHost", "MediaHost")
+                        .WithMany()
+                        .HasForeignKey("MediaHostId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("audexa_backend.Models.Scenario", "Scenario")
                         .WithMany("Steps")
@@ -326,7 +500,12 @@ namespace audexa_backend.Migrations
 
                     b.Navigation("Room");
 
+                    b.Navigation("VideoFile");
+
+                    b.Navigation("MediaHost");
+
                     b.Navigation("Scenario");
+                    b.Navigation("AudioTracks");
                 });
 
             modelBuilder.Entity("audexa_backend.Models.ScenarioStep", b =>
@@ -339,9 +518,59 @@ namespace audexa_backend.Migrations
                     b.Navigation("TranslationAudioFile");
                 });
 
+            modelBuilder.Entity("audexa_backend.Models.MediaHost", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<string>("AgentVersion").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("IpAddress").HasColumnType("TEXT");
+                    b.Property<DateTime>("LastSeenAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("MachineName").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<string>("Status").IsRequired().HasMaxLength(16).HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.ToTable("MediaHosts");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.DisplayDevice", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<string>("DeviceName").IsRequired().HasMaxLength(256).HasColumnType("TEXT");
+                    b.Property<string>("DisplayKey").IsRequired().HasMaxLength(256).HasColumnType("TEXT");
+                    b.Property<string>("FriendlyName").IsRequired().HasMaxLength(256).HasColumnType("TEXT");
+                    b.Property<int>("Height").HasColumnType("INTEGER");
+                    b.Property<bool>("IsPrimary").HasColumnType("INTEGER");
+                    b.Property<Guid>("MediaHostId").HasColumnType("TEXT");
+                    b.Property<int>("RefreshRate").HasColumnType("INTEGER");
+                    b.Property<DateTime>("UpdatedAtUtc").HasColumnType("TEXT");
+                    b.Property<int>("Width").HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.HasIndex("MediaHostId", "DisplayKey").IsUnique();
+                    b.ToTable("DisplayDevices");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.VideoFile", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<long?>("DurationMs").HasColumnType("INTEGER");
+                    b.Property<string>("FileName").IsRequired().HasMaxLength(255).HasColumnType("TEXT");
+                    b.Property<string>("Format").IsRequired().HasMaxLength(16).HasColumnType("TEXT");
+                    b.Property<int?>("Height").HasColumnType("INTEGER");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(255).HasColumnType("TEXT");
+                    b.Property<string>("Sha256").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.Property<long>("Size").HasColumnType("INTEGER");
+                    b.Property<string>("StorageFileName").IsRequired().HasMaxLength(80).HasColumnType("TEXT");
+                    b.Property<int?>("Width").HasColumnType("INTEGER");
+                    b.HasKey("Id");
+                    b.HasIndex("CreatedAt");
+                    b.ToTable("VideoFiles");
+                });
+
             modelBuilder.Entity("audexa_backend.Models.AudioConfiguration", b =>
                 {
                     b.Navigation("Mappings");
+                    b.Navigation("TranslationRoutes");
                 });
 
             modelBuilder.Entity("audexa_backend.Models.Room", b =>
@@ -353,6 +582,32 @@ namespace audexa_backend.Migrations
                 {
                     b.Navigation("Steps");
                 });
+            modelBuilder.Entity("audexa_backend.Models.DisplayDevice", b =>
+                {
+                    b.HasOne("audexa_backend.Models.MediaHost", "MediaHost")
+                        .WithMany("Displays")
+                        .HasForeignKey("MediaHostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("MediaHost");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.MediaHost", b =>
+                {
+                    b.Navigation("Displays");
+                    b.Navigation("Credentials");
+                });
+
+            modelBuilder.Entity("audexa_backend.Models.MediaHostCredential", b =>
+                {
+                    b.HasOne("audexa_backend.Models.MediaHost", "MediaHost")
+                        .WithMany("Credentials")
+                        .HasForeignKey("MediaHostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("MediaHost");
+                });
+
 #pragma warning restore 612, 618
         }
     }

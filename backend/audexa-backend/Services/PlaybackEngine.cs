@@ -14,10 +14,12 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IAudioDeviceService _devices;
     private readonly ILogger<PlaybackEngine> _logger;
+    private readonly MediaScenarioPlaybackService _mediaPlayback;
     private readonly object _sync = new();
 
     private readonly Dictionary<Guid, PlaybackSession> _sessions = [];
     private readonly Dictionary<Guid, Guid> _roomOwners = [];
+    private readonly Dictionary<(Guid HostId, string DisplayKey), Guid> _displayOwners = [];
     private TaskCompletionSource<bool> _roomChanged = NewRoomSignal();
     private readonly AsyncLocal<PlaybackSession?> _currentSession = new();
     private PlaybackStateDto _legacyState = new("idle", null, null, 0, null, 0, null, null, [], [], null);
@@ -34,10 +36,15 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         set { if (_currentSession.Value is { } session) session.State = value; else _legacyState = value; }
     }
 
-    public PlaybackEngine(IServiceScopeFactory scopeFactory, IAudioDeviceService devices, ILogger<PlaybackEngine> logger)
+    public PlaybackEngine(
+        IServiceScopeFactory scopeFactory,
+        IAudioDeviceService devices,
+        MediaScenarioPlaybackService mediaPlayback,
+        ILogger<PlaybackEngine> logger)
     {
         _scopeFactory = scopeFactory;
         _devices = devices;
+        _mediaPlayback = mediaPlayback;
         _logger = logger;
     }
 
@@ -71,6 +78,9 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             .Include(x => x.Steps).ThenInclude(x => x.Room)
             .Include(x => x.Steps).ThenInclude(x => x.AudioFile)
             .Include(x => x.Steps).ThenInclude(x => x.TranslationAudioFile)
+            .Include(x => x.Steps).ThenInclude(x => x.VideoFile)
+            .Include(x => x.Steps).ThenInclude(x => x.MediaHost)
+            .Include(x => x.Steps).ThenInclude(x => x.AudioTracks).ThenInclude(x => x.AudioFile)
             .FirstOrDefaultAsync(x => x.Id == scenarioId, cancellationToken);
 
         if (scenario is null)
@@ -79,64 +89,162 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             throw new PlaybackException("SCENARIO_INACTIVE", "Scenario is inactive. Activate it before starting playback.");
         if (scenario.Steps.Count == 0)
             throw new PlaybackException("SCENARIO_EMPTY", "Scenario has no steps.");
-
-        var settings = await db.AudioConfigurations.AsNoTracking()
-            .Include(x => x.Mappings)
-            .SingleOrDefaultAsync(cancellationToken);
-
-        if (settings?.DeviceId is null)
-            throw new PlaybackException("DEVICE_NOT_CONFIGURED", "No audio device is configured.");
-
-        var device = _devices.FindDevice(settings.DeviceId);
-        if (device is null || !string.Equals(device.Status, "online", StringComparison.OrdinalIgnoreCase))
-            throw new PlaybackException("DEVICE_UNAVAILABLE", "Configured audio device is unavailable.");
-
-        var mappings = settings.Mappings
-            .Where(x => !string.IsNullOrWhiteSpace(x.OutputId))
-            .GroupBy(x => x.RoomId)
-            .ToDictionary(x => x.Key, x => x.Select(y => y.OutputId).Distinct(StringComparer.Ordinal).ToList());
         var steps = scenario.Steps.OrderBy(x => x.Order).ToList();
-        var translationOutputId = settings.TranslationOutputId;
+        var requiresAudioEngine = steps.Any(x =>
+            x.AudioFileId.HasValue ||
+            x.AudioTracks.Count > 0 ||
+            x.TranslationAudioFileId.HasValue ||
+            (x.VideoFileId.HasValue && string.Equals(x.VideoAudioMode, "RoomOutput", StringComparison.OrdinalIgnoreCase)));
+        var settings = requiresAudioEngine
+            ? await db.AudioConfigurations.AsNoTracking()
+                .Include(x => x.Mappings)
+                .Include(x => x.TranslationRoutes)
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
 
-        if (steps.Any(x => x.TranslationAudioFileId is not null))
+        string? deviceId = null;
+        var mappings = new Dictionary<Guid, List<string>>();
+        string? translationOutputId = null;
+        var translationRoutes = new Dictionary<string, TranslationRoute>(StringComparer.OrdinalIgnoreCase);
+
+        if (requiresAudioEngine)
         {
-            if (string.IsNullOrWhiteSpace(translationOutputId))
-                throw new PlaybackException("TRANSLATION_OUTPUT_NOT_CONFIGURED", "Для синхронного перевода не настроен отдельный аудиовыход.");
+            if (settings?.DeviceId is null)
+                throw new PlaybackException("DEVICE_NOT_CONFIGURED", "No audio device is configured.");
 
-            if (mappings.Values.Any(ids => ids.Contains(translationOutputId, StringComparer.Ordinal)))
-                throw new PlaybackException("TRANSLATION_OUTPUT_ASSIGNED_TO_ROOM", "Выход перевода не должен быть назначен комнате.");
+            var device = _devices.FindDevice(settings.DeviceId);
+            if (device is null || !string.Equals(device.Status, "online", StringComparison.OrdinalIgnoreCase))
+                throw new PlaybackException("DEVICE_UNAVAILABLE", "Configured audio device is unavailable.");
 
-            if (!_devices.HasOutput(settings.DeviceId, translationOutputId))
-                throw new PlaybackException("TRANSLATION_OUTPUT_UNAVAILABLE", $"Выход перевода '{translationOutputId}' недоступен.");
+            deviceId = settings.DeviceId;
+            mappings = settings.Mappings
+                .Where(x => !string.IsNullOrWhiteSpace(x.OutputId))
+                .GroupBy(x => x.RoomId)
+                .ToDictionary(x => x.Key, x => x.Select(y => y.OutputId).Distinct(StringComparer.Ordinal).ToList());
+            translationOutputId = settings.TranslationOutputId;
+            translationRoutes = settings.TranslationRoutes
+                .Where(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.OutputId))
+                .ToDictionary(x => x.LanguageCode, StringComparer.OrdinalIgnoreCase);
+
+            if (steps.Any(x => x.TranslationAudioFileId is not null))
+            {
+                if (string.IsNullOrWhiteSpace(translationOutputId))
+                    throw new PlaybackException("TRANSLATION_OUTPUT_NOT_CONFIGURED", "Для синхронного перевода не настроен отдельный аудиовыход.");
+                if (mappings.Values.Any(ids => ids.Contains(translationOutputId, StringComparer.Ordinal)))
+                    throw new PlaybackException("TRANSLATION_OUTPUT_ASSIGNED_TO_ROOM", "Выход перевода не должен быть назначен комнате.");
+                if (!_devices.HasOutput(deviceId, translationOutputId))
+                    throw new PlaybackException("TRANSLATION_OUTPUT_UNAVAILABLE", $"Выход перевода '{translationOutputId}' недоступен.");
+            }
         }
 
         foreach (var step in steps)
         {
-            if (!mappings.TryGetValue(step.RoomId, out var outputIds) || outputIds.Count == 0)
-                throw new PlaybackException("OUTPUT_NOT_MAPPED", $"Room '{step.Room.Name}' has no audio output mapping.");
-            foreach (var outputId in outputIds)
+            var hasAudioSource = step.AudioFileId.HasValue || step.AudioTracks.Count > 0;
+            if (hasAudioSource == step.VideoFileId.HasValue)
+                throw new PlaybackException("INVALID_STEP_SOURCE", "Each scenario step must contain exactly one audio or video source.");
+            if (step.VideoFileId.HasValue)
             {
-                if (!_devices.HasOutput(settings.DeviceId, outputId))
-                    throw new PlaybackException("OUTPUT_UNAVAILABLE", $"Output '{outputId}' is not available.");
+                var videoMode = step.VideoAudioMode ?? "Muted";
+                if (!new[] { "Muted", "HostOutput", "RoomOutput" }.Contains(videoMode, StringComparer.OrdinalIgnoreCase))
+                    throw new PlaybackException("INVALID_VIDEO_AUDIO_MODE", $"Unsupported video audio mode '{videoMode}'.");
+                if (step.TranslationAudioFileId.HasValue)
+                    throw new PlaybackException("INVALID_VIDEO_TRANSLATION", "A video step cannot use a separate translation audio file.");
             }
+            if (step.AudioFileId.HasValue || step.AudioTracks.Count > 0)
+            {
+                if (step.RoomId is null || step.Room is null)
+                    throw new PlaybackException("ROOM_NOT_FOUND", $"Room '{step.RoomId}' was not found.");
+                if (!mappings.TryGetValue(step.RoomId.Value, out var outputIds) || outputIds.Count == 0)
+                    throw new PlaybackException("OUTPUT_NOT_MAPPED", $"Room '{step.Room.Name}' has no audio output mapping.");
+                foreach (var outputId in outputIds)
+                    if (!_devices.HasOutput(deviceId!, outputId))
+                        throw new PlaybackException("OUTPUT_UNAVAILABLE", $"Output '{outputId}' is not available.");
 
-            var path = GetAudioPath(step.AudioFile.StorageFileName);
-            if (!File.Exists(path))
-                throw new PlaybackException("AUDIO_FILE_MISSING", $"Audio file '{step.AudioFile.FileName}' is missing.");
+                if (step.AudioFileId.HasValue)
+                {
+                    if (step.AudioFile is null)
+                        throw new PlaybackException("AUDIO_FILE_NOT_FOUND", $"Audio file '{step.AudioFileId}' was not found.");
+                    var path = GetAudioPath(step.AudioFile.StorageFileName);
+                    if (!File.Exists(path))
+                        throw new PlaybackException("AUDIO_FILE_MISSING", $"Audio file '{step.AudioFile.FileName}' is missing.");
+                }
+            }
+            if (step.VideoFileId.HasValue &&
+                string.Equals(step.VideoAudioMode, "RoomOutput", StringComparison.OrdinalIgnoreCase))
+            {
+                if (step.RoomId is null || step.Room is null)
+                    throw new PlaybackException("ROOM_NOT_FOUND", $"Room '{step.RoomId}' was not found.");
+                if (!mappings.TryGetValue(step.RoomId.Value, out var outputIds) || outputIds.Count == 0)
+                    throw new PlaybackException("OUTPUT_NOT_MAPPED", $"Room '{step.Room.Name}' has no audio output mapping.");
+                foreach (var outputId in outputIds)
+                    if (!_devices.HasOutput(deviceId!, outputId))
+                        throw new PlaybackException("OUTPUT_UNAVAILABLE", $"Output '{outputId}' is not available.");
+            }
 
             if (step.TranslationAudioFile is not null)
             {
                 if (step.TranslationAudioFileId == step.AudioFileId)
                     throw new PlaybackException("INVALID_TRANSLATION_AUDIO", "Основная дорожка и перевод должны быть разными аудиофайлами.");
-
                 var translationPath = GetAudioPath(step.TranslationAudioFile.StorageFileName);
                 if (!File.Exists(translationPath))
                     throw new PlaybackException("TRANSLATION_FILE_MISSING", $"Translation audio file '{step.TranslationAudioFile.FileName}' is missing.");
             }
+            if (step.AudioTracks.Count > 0)
+            {
+                var primary = step.PrimaryLanguage?.Trim().ToLowerInvariant();
+                if (primary is not ("ru" or "kk" or "en"))
+                    throw new PlaybackException("PRIMARY_LANGUAGE_REQUIRED", $"Step {step.Order}: select RU, KZ or EN as the primary language.");
+                if (step.AudioTracks.Count != 3 ||
+                    !new[] { "ru", "kk", "en" }.All(code => step.AudioTracks.Any(t => t.LanguageCode.Equals(code, StringComparison.OrdinalIgnoreCase))))
+                    throw new PlaybackException("MULTILINGUAL_TRACKS_INCOMPLETE", $"Step {step.Order}: RU, KZ and EN audio files are required.");
+                var primaryTrack = step.AudioTracks.FirstOrDefault(t => t.LanguageCode.Equals(primary, StringComparison.OrdinalIgnoreCase));
+                if (primaryTrack is null || step.AudioFileId != primaryTrack.AudioFileId)
+                    throw new PlaybackException("PRIMARY_AUDIO_TRACK_MISMATCH", $"Step {step.Order}: the legacy AudioFileId field must reference the audio track selected as the primary language.");
+                var trackIds = step.AudioTracks.Select(t => t.AudioFileId).ToArray();
+                if (trackIds.Distinct().Count() != 3)
+                    throw new PlaybackException("DUPLICATE_LANGUAGE_AUDIO", $"Step {step.Order}: each language must use its own prepared audio file.");
+                foreach (var track in step.AudioTracks)
+                {
+                    if (track.AudioFile is null)
+                        throw new PlaybackException("AUDIO_FILE_NOT_FOUND", $"Audio file for language '{track.LanguageCode}' was not found.");
+                    if (!File.Exists(GetAudioPath(track.AudioFile.StorageFileName)))
+                        throw new PlaybackException("AUDIO_FILE_MISSING", $"Audio file '{track.AudioFile.FileName}' is missing.");
+                    if (!track.LanguageCode.Equals(primary, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // No enabled route means this translation language is intentionally
+                        // omitted. The primary track still plays to the room output.
+                        if (!translationRoutes.TryGetValue(track.LanguageCode, out var route))
+                            continue;
+                        if (!_devices.HasOutput(deviceId!, route.OutputId))
+                            throw new PlaybackException("TRANSLATION_OUTPUT_UNAVAILABLE", $"Translation output '{route.OutputId}' is unavailable.");
+                        if (mappings.Values.Any(ids => ids.Contains(route.OutputId, StringComparer.Ordinal)))
+                            throw new PlaybackException("TRANSLATION_OUTPUT_ASSIGNED_TO_ROOM", $"Translation output '{route.OutputId}' is also assigned to a room.");
+                    }
+                }
+            }
+
+            if (step.VideoFileId.HasValue)
+            {
+                if (step.VideoFile is null)
+                    throw new PlaybackException("VIDEO_FILE_NOT_FOUND", $"Video file '{step.VideoFileId}' was not found.");
+                if (step.MediaHost is null ||
+                    !string.Equals(step.MediaHost.Status, "Online", StringComparison.OrdinalIgnoreCase))
+                    throw new PlaybackException("MEDIA_HOST_UNAVAILABLE", $"Media Host '{step.MediaHost?.Name ?? step.MediaHostId?.ToString()}' is unavailable.");
+                var videoPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "Audexa", "Video", step.VideoFile.StorageFileName);
+                if (!File.Exists(videoPath))
+                    throw new PlaybackException("VIDEO_FILE_MISSING", $"Video file '{step.VideoFile.FileName}' is missing from storage.");
+                if (string.IsNullOrWhiteSpace(step.DisplayKey))
+                    throw new PlaybackException("DISPLAY_NOT_CONFIGURED", "A display must be selected for video playback.");
+                var displayExists = await db.DisplayDevices.AsNoTracking().AnyAsync(
+                    x => x.MediaHostId == step.MediaHostId && x.DisplayKey == step.DisplayKey,
+                    cancellationToken);
+                if (!displayExists)
+                    throw new PlaybackException("DISPLAY_UNAVAILABLE", $"Display '{step.DisplayKey}' is not registered on the selected Media Host.");
+            }
         }
 
-        // StopPrevious retains its original meaning: when enabled, this scenario
-        // replaces all active sessions. Otherwise it may run alongside them.
         if (scenario.StopPrevious && HasActiveSessions())
             await StopAsync(cancellationToken);
 
@@ -145,45 +253,49 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         var stepStates = steps.Select((step, index) => new PlaybackStepStateDto(
             index + 1,
             step.RoomId,
-            step.Room.Name,
+            step.Room?.Name,
             step.AudioFileId,
-            step.AudioFile.FileName,
-            index == 0 ? "pending" : "pending",
+            step.AudioFile?.FileName,
+            "pending",
             step.DelayMs,
             0,
             0,
-            Math.Max(0.001, Math.Max(
-                step.AudioFile.Duration.TotalSeconds,
-                step.TranslationAudioFile?.Duration.TotalSeconds ?? 0)),
-            step.TranslationAudioFile is null
-                ? string.Join(",", mappings[step.RoomId])
-                : $"{string.Join(",", mappings[step.RoomId])}; translation={translationOutputId}",
-            null)).ToList();
+            step.VideoFile?.DurationMs is long videoDuration
+                ? Math.Max(0.001, videoDuration / 1000d)
+                : step.AudioFile is not null
+                    ? Math.Max(0.001, Math.Max(step.AudioFile.Duration.TotalSeconds, step.TranslationAudioFile?.Duration.TotalSeconds ?? 0))
+                    : 0,
+            step.AudioFile is not null && step.RoomId.HasValue && mappings.TryGetValue(step.RoomId.Value, out var outputs)
+                ? step.TranslationAudioFile is null ? string.Join(",", outputs) : $"{string.Join(",", outputs)}; translation={translationOutputId}"
+                : null,
+            null,
+            step.VideoFileId,
+            step.VideoFile?.FileName,
+            step.MediaHostId,
+            step.DisplayKey,
+            step.VideoAudioMode ?? (step.VideoFileId.HasValue ? "Muted" : null))).ToList();
 
         var session = new PlaybackSession(sessionId, cts, new PlaybackStateDto(
-            "starting",
-            scenario.Id,
-            scenario.Name,
-            0,
-            steps.Count > 0 ? 1 : null,
-            steps.Count,
-            DateTime.UtcNow,
-            null,
-            [],
-            stepStates,
-            null));
+            "starting", scenario.Id, scenario.Name, 0, steps.Count > 0 ? 1 : null,
+            steps.Count, DateTime.UtcNow, null, [], stepStates, null));
 
         lock (_sync)
         {
             PruneCompletedSessions();
             _sessions.Add(sessionId, session);
         }
-        _logger.LogInformation(new EventId(7001, "scenario.started"), "Scenario started. ScenarioId={ScenarioId}; ScenarioName={ScenarioName}; SessionId={SessionId}; StepCount={StepCount}; DeviceId={DeviceId}", scenario.Id, scenario.Name, sessionId, steps.Count, settings.DeviceId);
+
+        _logger.LogInformation(new EventId(7001, "scenario.started"),
+            "Scenario started. ScenarioId={ScenarioId}; ScenarioName={ScenarioName}; SessionId={SessionId}; StepCount={StepCount}; DeviceId={DeviceId}",
+            scenario.Id, scenario.Name, sessionId, steps.Count, deviceId ?? "none");
+
         var previous = _currentSession.Value;
         _currentSession.Value = session;
         try
         {
-            session.Task = Task.Run(() => RunScenarioAsync(scenario, settings.DeviceId, mappings, translationOutputId, cts.Token), CancellationToken.None);
+            session.Task = Task.Run(
+                () => RunScenarioAsync(scenario, deviceId, mappings, translationOutputId, translationRoutes, cts.Token),
+                CancellationToken.None);
         }
         finally { _currentSession.Value = previous; }
 
@@ -258,6 +370,17 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         {
             if (pause)
             {
+                if (session.State.Status == "playing" && session.ActiveVideo is not null)
+                {
+                    session.PauseRequested = true;
+                    session.Active?.Pause();
+                    var pausedSteps = session.State.Steps.ToList();
+                    var pausedIndex = pausedSteps.FindIndex(x => x.Step == session.State.CurrentStep);
+                    if (pausedIndex >= 0) pausedSteps[pausedIndex] = pausedSteps[pausedIndex] with { Status = "paused" };
+                    session.State = session.State with { Status = "paused", Steps = pausedSteps };
+                    return Task.CompletedTask;
+                }
+
                 if (session.State.Status == "playing" && session.Active is not null)
                 {
                     session.Active.Pause();
@@ -279,7 +402,16 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             }
 
             if (session.State.Status != "paused") return Task.CompletedTask;
-            if (session.Active is not null)
+            if (session.ActiveVideo is not null)
+            {
+                session.PauseRequested = false;
+                session.Active?.Resume();
+                var resumedSteps = session.State.Steps.ToList();
+                var resumedIndex = resumedSteps.FindIndex(x => x.Step == session.State.CurrentStep);
+                if (resumedIndex >= 0) resumedSteps[resumedIndex] = resumedSteps[resumedIndex] with { Status = "playing" };
+                session.State = session.State with { Status = "playing", Steps = resumedSteps };
+            }
+            else if (session.Active is not null)
             {
                 session.Active.Resume();
                 session.State = session.State with { Status = "playing" };
@@ -316,8 +448,10 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             // be waiting to reserve its room and therefore have no runtime yet.
             session.SkipRequestedStep = stepNumber;
             _logger.LogInformation(new EventId(7004, "scenario.step_skipped"), "Scenario step skip requested. SessionId={SessionId}; ScenarioId={ScenarioId}; StepNumber={StepNumber}", sessionId, session.State.ScenarioId, stepNumber);
-            if (session.Active is { } active && active.RoomId == step.RoomId)
+            if (session.Active is { } active && step.RoomId.HasValue && active.RoomId == step.RoomId.Value)
                 active.RequestSkip();
+            if (session.ActiveVideo is { } activeVideo && activeVideo.StepNumber == stepNumber)
+                activeVideo.RequestSkip();
 
             // Wake room waiters so a skipped step does not start later when its
             // room becomes free. The signal is shared, so all waiters re-check
@@ -454,6 +588,70 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         }
     }
 
+    private async Task<bool> ReserveDisplayAsync(
+        PlaybackSession session,
+        Guid hostId,
+        string displayKey,
+        int stepNumber,
+        CancellationToken token)
+    {
+        var key = (hostId, displayKey.Trim().ToUpperInvariant());
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            lock (_sync)
+            {
+                if (session.SkipRequestedStep == stepNumber)
+                {
+                    session.SkipRequestedStep = null;
+                    return false;
+                }
+                if (session.PauseRequested)
+                {
+                    // The session remains paused without claiming the display.
+                }
+                else if (!_displayOwners.TryGetValue(key, out var owner) || owner == session.Id)
+                {
+                    _displayOwners[key] = session.Id;
+                    return true;
+                }
+            }
+
+            SetStepState(stepNumber, session.PauseRequested ? "paused" : "waiting", 0, 0);
+            Task waitTask;
+            lock (_sync) waitTask = _roomChanged.Task;
+            await Task.WhenAny(waitTask, Task.Delay(100, token));
+        }
+    }
+
+    private void ReleaseDisplay(Guid hostId, string displayKey, Guid sessionId)
+    {
+        var key = (hostId, displayKey.Trim().ToUpperInvariant());
+        lock (_sync)
+        {
+            if (_displayOwners.TryGetValue(key, out var owner) && owner == sessionId)
+            {
+                _displayOwners.Remove(key);
+                var previous = _roomChanged;
+                _roomChanged = NewRoomSignal();
+                previous.TrySetResult(true);
+            }
+        }
+    }
+
+    private void ReleaseSessionDisplays(Guid sessionId)
+    {
+        lock (_sync)
+        {
+            var displays = _displayOwners.Where(x => x.Value == sessionId).Select(x => x.Key).ToList();
+            if (displays.Count == 0) return;
+            foreach (var display in displays) _displayOwners.Remove(display);
+            var previous = _roomChanged;
+            _roomChanged = NewRoomSignal();
+            previous.TrySetResult(true);
+        }
+    }
+
     private void ReleaseRoom(Guid roomId, Guid sessionId)
     {
         lock (_sync)
@@ -487,6 +685,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         public CancellationTokenSource Cts { get; set; } = cts;
         public Task? Task { get; set; }
         public PlaybackRuntime? Active { get; set; }
+        public VideoPlaybackRuntime? ActiveVideo { get; set; }
         public bool PauseRequested { get; set; }
         public int? SkipRequestedStep { get; set; }
         public PlaybackStateDto State { get; set; } = state;
@@ -494,9 +693,10 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
 
     private async Task RunScenarioAsync(
         Scenario scenario,
-        string deviceId,
+        string? deviceId,
         Dictionary<Guid, List<string>> mappings,
         string? translationOutputId,
+        IReadOnlyDictionary<string, TranslationRoute> translationRoutes,
         CancellationToken cancellationToken)
     {
         var session = _currentSession.Value ?? throw new InvalidOperationException("Playback session context is missing.");
@@ -513,51 +713,83 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                     cancellationToken.ThrowIfCancellationRequested();
                     var step = steps[i];
                     var stepNumber = i + 1;
+                    var roomReserved = false;
 
-                    // Reserve the room before applying this step's delay. A step
-                    // waiting on another session starts from the beginning once released.
-                    var roomReserved = await ReserveRoomAsync(session, step.RoomId, stepNumber, cancellationToken);
-                    if (!roomReserved)
+                    var videoRoomOutput = step.VideoFileId.HasValue &&
+                        string.Equals(step.VideoAudioMode, "RoomOutput", StringComparison.OrdinalIgnoreCase);
+                    if (step.AudioFileId.HasValue || step.AudioTracks.Count > 0 || videoRoomOutput)
                     {
-                        SetStepState(stepNumber, "stopped", 0, 0);
-                        continue;
+                        if (step.RoomId is not Guid roomId)
+                            throw new PlaybackException("ROOM_NOT_FOUND", $"Room '{step.RoomId}' was not found.");
+                        roomReserved = await ReserveRoomAsync(session, roomId, stepNumber, cancellationToken);
+                        if (!roomReserved)
+                        {
+                            SetStepState(stepNumber, "stopped", 0, 0);
+                            continue;
+                        }
                     }
 
-                    var runtime = new PlaybackRuntime(
-                        deviceId,
-                        step.RoomId,
-                        step.AudioFileId,
-                        step.Room.Volume,
-                        step.AudioFile.VolumeDb,
-                        step.TranslationAudioFileId,
-                        step.TranslationAudioFile?.VolumeDb ?? 0);
+                    var displayReserved = false;
+                    if (step.VideoFileId.HasValue)
+                    {
+                        displayReserved = await ReserveDisplayAsync(
+                            session,
+                            step.MediaHostId!.Value,
+                            step.DisplayKey!,
+                            stepNumber,
+                            cancellationToken);
+                        if (!displayReserved)
+                        {
+                            SetStepState(stepNumber, "stopped", 0, 0);
+                            if (roomReserved) ReleaseRoom(step.RoomId!.Value, session.Id);
+                            continue;
+                        }
+                    }
 
-                    lock (_sync) _active = runtime;
+                    PlaybackRuntime? runtime = null;
+                    if (step.AudioFileId.HasValue || step.AudioTracks.Count > 0)
+                    {
+                        var primaryTrack = step.AudioTracks.FirstOrDefault(x =>
+                            x.LanguageCode.Equals(step.PrimaryLanguage, StringComparison.OrdinalIgnoreCase));
+                        runtime = new PlaybackRuntime(
+                            deviceId!,
+                            step.RoomId!.Value,
+                            primaryTrack?.AudioFileId ?? step.AudioFileId!.Value,
+                            step.Room!.Volume,
+                            primaryTrack?.AudioFile.VolumeDb ?? step.AudioFile?.VolumeDb ?? 0,
+                            step.TranslationAudioFileId,
+                            step.TranslationAudioFile?.VolumeDb ?? 0);
+                        lock (_sync) _active = runtime;
+                    }
+                    else if (videoRoomOutput)
+                    {
+                        runtime = new PlaybackRuntime(
+                            deviceId!,
+                            step.RoomId!.Value,
+                            null,
+                            step.Room!.Volume,
+                            step.VideoFile!.GainDb);
+                        lock (_sync) _active = runtime;
+                    }
 
-                    // Delay belongs to the step itself: it is the time to wait
-                    // BEFORE this step starts. This also makes the first step
-                    // support an intentional startup delay.
                     if (step.DelayMs > 0)
                     {
                         var remaining = step.DelayMs / 1000d;
                         SetStepState(stepNumber, "delaying", 0, remaining);
-
                         var delayStart = DateTime.UtcNow;
                         while (remaining > 0)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
-
-                            lock (_sync)
-                            {
-                                if (runtime.SkipRequested) break;
-                            }
-
+                            if (runtime?.SkipRequested == true || session.SkipRequestedStep == stepNumber ||
+                                (session.ActiveVideo?.StepNumber == stepNumber && session.ActiveVideo.SkipRequested))
+                                break;
                             await Task.Delay(100, cancellationToken);
                             remaining = Math.Max(0, step.DelayMs / 1000d - (DateTime.UtcNow - delayStart).TotalSeconds);
                             SetStepState(stepNumber, "delaying", 0, remaining);
                         }
 
-                        if (runtime.SkipRequested)
+                        if (runtime?.SkipRequested == true || session.SkipRequestedStep == stepNumber ||
+                                (session.ActiveVideo?.StepNumber == stepNumber && session.ActiveVideo.SkipRequested))
                         {
                             lock (_sync)
                             {
@@ -565,16 +797,104 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                                 if (session.SkipRequestedStep == stepNumber) session.SkipRequestedStep = null;
                             }
                             SetStepState(stepNumber, "stopped", 0, 0);
-                            ReleaseRoom(step.RoomId, session.Id);
+                            if (roomReserved) ReleaseRoom(step.RoomId!.Value, session.Id);
+                            if (displayReserved) ReleaseDisplay(step.MediaHostId!.Value, step.DisplayKey!, session.Id);
                             continue;
                         }
                     }
 
                     SetStepState(stepNumber, "playing", 0, 0);
+                    if (step.VideoFileId.HasValue)
+                    {
+                        var videoRuntime = new VideoPlaybackRuntime(stepNumber);
+                        lock (_sync) session.ActiveVideo = videoRuntime;
+                        using var roomAudioCts = runtime is null
+                            ? null
+                            : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                        Task? roomAudioTask = null;
+                        try
+                        {
+                            var mode = step.VideoAudioMode ?? "Muted";
+                            var videoTask = _mediaPlayback.PlayAsync(
+                                step.MediaHostId!.Value,
+                                step.DisplayKey!,
+                                step.VideoFile!,
+                                mode,
+                                () => session.PauseRequested,
+                                () => videoRuntime.SkipRequested,
+                                (position, duration) => SetStepState(
+                                    stepNumber,
+                                    session.PauseRequested ? "paused" : "playing",
+                                    position,
+                                    0,
+                                    duration),
+                                roomAudioCts?.Token ?? cancellationToken);
+                            if (runtime is not null)
+                            {
+                                roomAudioTask = PlayVideoAudioAsync(
+                                    deviceId!,
+                                    mappings[step.RoomId!.Value],
+                                    step.VideoFile!,
+                                    runtime,
+                                    () => session.PauseRequested,
+                                    roomAudioCts!.Token);
+                            }
+                            if (roomAudioTask is not null &&
+                                await Task.WhenAny(videoTask, roomAudioTask) == roomAudioTask)
+                                await roomAudioTask;
+                            await videoTask;
+                        }
+                        catch
+                        {
+                            roomAudioCts?.Cancel();
+                            throw;
+                        }
+                        finally
+                        {
+                            roomAudioCts?.Cancel();
+                            if (roomAudioTask is not null)
+                            {
+                                try
+                                {
+                                    await roomAudioTask;
+                                }
+                                catch (OperationCanceledException) when (roomAudioCts?.IsCancellationRequested == true)
+                                {
+                                }
+                            }
+                            lock (_sync)
+                            {
+                                if (session.ActiveVideo == videoRuntime) session.ActiveVideo = null;
+                                if (_active == runtime) _active = null;
+                                if (session.SkipRequestedStep == stepNumber) session.SkipRequestedStep = null;
+                            }
+                        }
 
-                    await PlayFileAsync(
+                        if (videoRuntime.SkipRequested)
+                            SetStepState(stepNumber, "stopped", 0, 0);
+                        else
+                            SetStepState(stepNumber, "finished", step.VideoFile?.DurationMs is long duration ? duration / 1000d : 0, 0);
+                        if (displayReserved) ReleaseDisplay(step.MediaHostId!.Value, step.DisplayKey!, session.Id);
+                        if (roomReserved) ReleaseRoom(step.RoomId!.Value, session.Id);
+                        continue;
+                    }
+
+                    if (runtime is null || deviceId is null)
+                        throw new PlaybackException("INVALID_STEP", $"Scenario step {stepNumber} has no valid playback source.");
+
+                    if (step.AudioTracks.Count > 0)
+                    {
+                        await PlayMultilingualFileAsync(
+                            deviceId, mappings[step.RoomId!.Value], step, translationRoutes,
+                            stepNumber, runtime, cancellationToken);
+                    }
+                    else
+                    {
+                        if (step.AudioFile is null)
+                            throw new PlaybackException("INVALID_STEP", $"Scenario step {stepNumber} has no valid audio file.");
+                        await PlayFileAsync(
                         deviceId,
-                        mappings[step.RoomId],
+                        mappings[step.RoomId!.Value],
                         step.AudioFile,
                         step.TranslationAudioFile,
                         translationOutputId,
@@ -584,6 +904,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                         steps.Count,
                         runtime,
                         cancellationToken);
+                    }
 
                     if (runtime.SkipRequested)
                     {
@@ -593,12 +914,12 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                             if (session.SkipRequestedStep == stepNumber) session.SkipRequestedStep = null;
                         }
                         SetStepState(stepNumber, "stopped", 0, 0);
-                        ReleaseRoom(step.RoomId, session.Id);
+                        ReleaseRoom(step.RoomId!.Value, session.Id);
                         continue;
                     }
 
                     SetStepState(stepNumber, "finished", Math.Max(
-                        step.AudioFile.Duration.TotalSeconds,
+                        step.AudioFile?.Duration.TotalSeconds ?? 0,
                         step.TranslationAudioFile?.Duration.TotalSeconds ?? 0), 0);
 
                     lock (_sync)
@@ -606,7 +927,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                         if (_active == runtime) _active = null;
                         if (session.SkipRequestedStep == stepNumber) session.SkipRequestedStep = null;
                     }
-                    ReleaseRoom(step.RoomId, session.Id);
+                    ReleaseRoom(step.RoomId!.Value, session.Id);
                 }
             } while (string.Equals(scenario.Repeat, "loop", StringComparison.OrdinalIgnoreCase));
 
@@ -626,7 +947,13 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         }
         finally
         {
+            if (session.ActiveVideo is { } activeVideo)
+            {
+                activeVideo.RequestSkip();
+                session.ActiveVideo = null;
+            }
             ReleaseSessionRooms(session.Id);
+            ReleaseSessionDisplays(session.Id);
             lock (_sync)
             {
                 _active?.Stop();
@@ -636,6 +963,148 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             session.Task = null;
             _currentSession.Value = previousSession;
         }
+    }
+
+    private async Task PlayMultilingualFileAsync(
+        string deviceId,
+        IReadOnlyList<string> roomOutputIds,
+        ScenarioStep step,
+        IReadOnlyDictionary<string, TranslationRoute> routes,
+        int stepNumber,
+        PlaybackRuntime runtime,
+        CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlaybackException("UNSUPPORTED_PLATFORM", "Audio playback is supported on Windows only.");
+
+        var primaryLanguage = step.PrimaryLanguage!.Trim().ToLowerInvariant();
+        var tracks = new List<RoutedTrackSource>();
+        var ownedSources = new List<WaveStream>();
+        try
+        {
+            foreach (var track in step.AudioTracks.OrderBy(x => x.LanguageCode, StringComparer.OrdinalIgnoreCase))
+            {
+                var isPrimaryTrack = track.LanguageCode.Equals(primaryLanguage, StringComparison.OrdinalIgnoreCase);
+                if (!isPrimaryTrack && !routes.ContainsKey(track.LanguageCode))
+                    continue;
+
+                var source = OpenSource(GetAudioPath(track.AudioFile.StorageFileName));
+                ownedSources.Add(source);
+                IReadOnlyCollection<int> channels;
+                double gain;
+                if (isPrimaryTrack)
+                {
+                    channels = roomOutputIds.Select(ParseOutputIndex).Distinct().ToArray();
+                    gain = Math.Clamp(step.Room!.Volume, 0, 100) / 100d *
+                           Math.Pow(10d, Math.Clamp(track.AudioFile.VolumeDb, -24, 24) / 20d);
+                }
+                else
+                {
+                    var route = routes[track.LanguageCode];
+                    channels = [ParseOutputIndex(route.OutputId)];
+                    gain = Math.Pow(10d, Math.Clamp(track.AudioFile.VolumeDb, -24, 24) / 20d);
+                }
+
+                if (channels.Count == 0)
+                    throw new PlaybackException("OUTPUT_NOT_MAPPED", $"No output is assigned to language '{track.LanguageCode}'.");
+                tracks.Add(new RoutedTrackSource(source, channels, gain));
+            }
+
+            var flattened = tracks.SelectMany(x => x.Channels).ToArray();
+            if (flattened.Distinct().Count() != flattened.Length)
+                throw new PlaybackException("OUTPUT_CHANNEL_COLLISION", "Two multilingual tracks are assigned to the same physical output channel.");
+
+            var duration = step.AudioTracks.Max(x => x.AudioFile.Duration.TotalSeconds);
+            await PlayMultiRoutedSourceAsync(
+                deviceId, tracks, runtime, Math.Max(0.001, duration),
+                () => runtime.PauseRequested,
+                (status, position) => SetStepState(stepNumber, status, position, 0),
+                cancellationToken);
+        }
+        finally
+        {
+            foreach (var source in ownedSources)
+                source.Dispose();
+        }
+    }
+
+    private async Task PlayMultiRoutedSourceAsync(
+        string deviceId,
+        IReadOnlyList<RoutedTrackSource> tracks,
+        PlaybackRuntime runtime,
+        double duration,
+        Func<bool> isPauseRequested,
+        Action<string, double>? reportProgress,
+        CancellationToken cancellationToken)
+    {
+        var allChannels = tracks.SelectMany(x => x.Channels).Distinct().ToArray();
+        using var output = CreateOutput(deviceId, allChannels, out var targetFormat);
+        using var provider = new MultiRoutedWaveProvider(tracks, targetFormat, runtime);
+        runtime.Attach(output, null);
+        output.PlaybackStopped += (_, args) =>
+        {
+            if (args.Exception is not null) runtime.MarkOutputError(args.Exception);
+        };
+
+        var started = DateTime.UtcNow;
+        var lastDeviceCheck = DateTime.MinValue;
+        try
+        {
+            output.Init(provider);
+            output.Play();
+            while (output.PlaybackState != PlaybackState.Stopped)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (runtime.OutputError is { } outputError)
+                    throw CreateOutputFailure(outputError);
+
+                var now = DateTime.UtcNow;
+                if (now - lastDeviceCheck >= TimeSpan.FromMilliseconds(300))
+                {
+                    lastDeviceCheck = now;
+                    if (!_devices.IsDeviceAvailable(deviceId))
+                        throw new PlaybackException("DEVICE_UNAVAILABLE", "Аудиоустройство отключено или недоступно.");
+                }
+
+                if (runtime.SkipRequested)
+                {
+                    output.Stop();
+                    break;
+                }
+
+                if (isPauseRequested() && output.PlaybackState == PlaybackState.Playing)
+                {
+                    output.Pause();
+                    reportProgress?.Invoke("paused", runtime.PausedPosition);
+                    while (isPauseRequested() && !runtime.SkipRequested)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (runtime.OutputError is { } pausedError) throw CreateOutputFailure(pausedError);
+                        await Task.Delay(100, cancellationToken);
+                    }
+                    if (runtime.SkipRequested) { output.Stop(); break; }
+                    output.Play();
+                    started = DateTime.UtcNow - TimeSpan.FromSeconds(runtime.PausedPosition);
+                }
+
+                var position = Math.Min(duration, (DateTime.UtcNow - started).TotalSeconds);
+                if (output.PlaybackState == PlaybackState.Playing)
+                {
+                    runtime.PausedPosition = position;
+                    reportProgress?.Invoke("playing", position);
+                }
+                if (runtime.EndOfStream) { output.Stop(); break; }
+                await Task.Delay(100, cancellationToken);
+            }
+
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                if (runtime.OutputError is { } stoppedError) throw CreateOutputFailure(stoppedError);
+                if (!_devices.IsDeviceAvailable(deviceId))
+                    throw new PlaybackException("DEVICE_UNAVAILABLE", "Аудиоустройство отключено или недоступно.");
+            }
+        }
+        finally { runtime.Detach(); }
     }
 
     private async Task PlayFileAsync(
@@ -654,8 +1123,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         if (!OperatingSystem.IsWindows())
             throw new PlaybackException("UNSUPPORTED_PLATFORM", "Audio playback is supported on Windows only.");
 
-        var mainPath = GetAudioPath(audio.StorageFileName);
-        using var source = OpenSource(mainPath);
+        using var source = OpenSource(GetAudioPath(audio.StorageFileName));
         WaveStream? translationSource = null;
 
         try
@@ -679,49 +1147,137 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             if (translationChannels.Intersect(mainChannels).Any())
                 throw new PlaybackException("OUTPUT_CHANNEL_COLLISION", "Translation output overlaps a room output.");
 
-            var channels = mainChannels.Concat(translationChannels).Distinct().ToArray();
-            using var output = CreateOutput(deviceId, channels, out var targetFormat);
-            using var provider = new RoutedWaveProvider(
+            await PlayRoutedSourceAsync(
+                deviceId,
                 source,
-                targetFormat,
                 mainChannels,
                 runtime,
+                Math.Max(0.001, Math.Max(
+                    audio.Duration.TotalSeconds,
+                    translationAudio?.Duration.TotalSeconds ?? 0)),
+                () => runtime.PauseRequested,
+                (status, position) => SetStepState(stepNumber, status, position, 0),
+                cancellationToken,
                 translationSource,
                 translationChannels);
+        }
+        finally
+        {
+            translationSource?.Dispose();
+        }
+    }
 
-            runtime.Attach(output, provider);
-            output.PlaybackStopped += (_, args) =>
+    private async Task PlayVideoAudioAsync(
+        string deviceId,
+        IReadOnlyList<string> outputIds,
+        VideoFile video,
+        PlaybackRuntime runtime,
+        Func<bool> isPauseRequested,
+        CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlaybackException("UNSUPPORTED_PLATFORM", "Audio playback is supported on Windows only.");
+
+        var path = GetVideoPath(video.StorageFileName);
+        using var decoder = FfmpegAudioDecoder.Open(path);
+        var channels = outputIds.Select(ParseOutputIndex).Distinct().ToArray();
+        if (channels.Length == 0)
+            throw new PlaybackException("OUTPUT_NOT_MAPPED", "No audio output is assigned to this room.");
+
+        await PlayRoutedSourceAsync(
+            deviceId,
+            decoder.Source,
+            channels,
+            runtime,
+            Math.Max(0.001, (video.DurationMs ?? 1) / 1000d),
+            isPauseRequested,
+            null,
+            cancellationToken);
+        await decoder.EnsureSuccessfulAsync(cancellationToken);
+    }
+
+    private async Task PlayRoutedSourceAsync(
+        string deviceId,
+        WaveStream mainSource,
+        IReadOnlyCollection<int> mainChannels,
+        PlaybackRuntime runtime,
+        double duration,
+        Func<bool> isPauseRequested,
+        Action<string, double>? reportProgress,
+        CancellationToken cancellationToken,
+        WaveStream? translationSource = null,
+        IReadOnlyCollection<int>? translationChannels = null)
+    {
+        var allChannels = mainChannels.Concat(translationChannels ?? Array.Empty<int>()).Distinct().ToArray();
+        using var output = CreateOutput(deviceId, allChannels, out var targetFormat);
+        using var provider = new RoutedWaveProvider(
+            mainSource,
+            targetFormat,
+            mainChannels,
+            runtime,
+            translationSource,
+            translationChannels);
+
+        runtime.Attach(output, provider);
+        output.PlaybackStopped += (_, args) =>
+        {
+            if (args.Exception is not null)
+                runtime.MarkOutputError(args.Exception);
+        };
+
+        var started = DateTime.UtcNow;
+        var lastDeviceCheck = DateTime.MinValue;
+
+        try
+        {
+            output.Init(provider);
+            output.Play();
+
+            while (output.PlaybackState != PlaybackState.Stopped)
             {
-                if (args.Exception is not null)
-                    runtime.MarkOutputError(args.Exception);
-            };
+                cancellationToken.ThrowIfCancellationRequested();
 
-            var started = DateTime.UtcNow;
-            var lastDeviceCheck = DateTime.MinValue;
-            var duration = Math.Max(0.001, Math.Max(
-                audio.Duration.TotalSeconds,
-                translationAudio?.Duration.TotalSeconds ?? 0));
+                if (runtime.OutputError is { } outputError)
+                    throw CreateOutputFailure(outputError);
 
-            try
-            {
-                output.Init(provider);
-                output.Play();
-
-                while (output.PlaybackState != PlaybackState.Stopped)
+                var now = DateTime.UtcNow;
+                if (now - lastDeviceCheck >= TimeSpan.FromMilliseconds(300))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    lastDeviceCheck = now;
+                    if (!_devices.IsDeviceAvailable(deviceId))
+                        throw new PlaybackException(
+                            "DEVICE_UNAVAILABLE",
+                            "Аудиоустройство отключено или недоступно. Подключите устройство и запустите сценарий повторно.");
+                }
 
-                    if (runtime.OutputError is { } outputError)
-                        throw CreateOutputFailure(outputError);
+                if (runtime.SkipRequested)
+                {
+                    output.Stop();
+                    break;
+                }
 
-                    var now = DateTime.UtcNow;
-                    if (now - lastDeviceCheck >= TimeSpan.FromMilliseconds(300))
+                if (isPauseRequested() && output.PlaybackState == PlaybackState.Playing)
+                {
+                    output.Pause();
+                    reportProgress?.Invoke("paused", runtime.PausedPosition);
+                    while (isPauseRequested() && !runtime.SkipRequested)
                     {
-                        lastDeviceCheck = now;
-                        if (!_devices.IsDeviceAvailable(deviceId))
-                            throw new PlaybackException(
-                                "DEVICE_UNAVAILABLE",
-                                "Аудиоустройство отключено или недоступно. Подключите устройство и запустите сценарий повторно.");
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        if (runtime.OutputError is { } pausedOutputError)
+                            throw CreateOutputFailure(pausedOutputError);
+
+                        var pausedNow = DateTime.UtcNow;
+                        if (pausedNow - lastDeviceCheck >= TimeSpan.FromMilliseconds(300))
+                        {
+                            lastDeviceCheck = pausedNow;
+                            if (!_devices.IsDeviceAvailable(deviceId))
+                                throw new PlaybackException(
+                                    "DEVICE_UNAVAILABLE",
+                                    "Аудиоустройство отключено или недоступно. Подключите устройство и запустите сценарий повторно.");
+                        }
+
+                        await Task.Delay(100, cancellationToken);
                     }
 
                     if (runtime.SkipRequested)
@@ -730,90 +1286,60 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                         break;
                     }
 
-                    if (runtime.PauseRequested && output.PlaybackState == PlaybackState.Playing)
-                    {
-                        output.Pause();
-                        SetStepState(stepNumber, "paused", runtime.PausedPosition, 0);
-                        while (runtime.PauseRequested && !runtime.SkipRequested)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-
-                            if (runtime.OutputError is { } pausedOutputError)
-                                throw CreateOutputFailure(pausedOutputError);
-
-                            var pausedNow = DateTime.UtcNow;
-                            if (pausedNow - lastDeviceCheck >= TimeSpan.FromMilliseconds(300))
-                            {
-                                lastDeviceCheck = pausedNow;
-                                if (!_devices.IsDeviceAvailable(deviceId))
-                                    throw new PlaybackException(
-                                        "DEVICE_UNAVAILABLE",
-                                        "Аудиоустройство отключено или недоступно. Подключите устройство и запустите сценарий повторно.");
-                            }
-
-                            await Task.Delay(100, cancellationToken);
-                        }
-
-                        if (runtime.SkipRequested)
-                        {
-                            output.Stop();
-                            break;
-                        }
-
-                        output.Play();
-                        started = DateTime.UtcNow - TimeSpan.FromSeconds(runtime.PausedPosition);
-                    }
-
-                    var position = Math.Min(duration, (DateTime.UtcNow - started).TotalSeconds);
-                    if (output.PlaybackState == PlaybackState.Playing)
-                    {
-                        runtime.PausedPosition = position;
-                        SetStepState(stepNumber, "playing", position, 0);
-                    }
-
-                    if (runtime.EndOfStream)
-                    {
-                        output.Stop();
-                        break;
-                    }
-
-                    await Task.Delay(100, cancellationToken);
-                    if (output.PlaybackState == PlaybackState.Stopped)
-                        break;
+                    output.Play();
+                    started = DateTime.UtcNow - TimeSpan.FromSeconds(runtime.PausedPosition);
                 }
 
-                if (!cancellationToken.IsCancellationRequested)
+                var position = Math.Min(duration, (DateTime.UtcNow - started).TotalSeconds);
+                if (output.PlaybackState == PlaybackState.Playing)
                 {
-                    if (runtime.OutputError is { } stoppedOutputError)
-                        throw CreateOutputFailure(stoppedOutputError);
-
-                    if (!_devices.IsDeviceAvailable(deviceId))
-                        throw new PlaybackException(
-                            "DEVICE_UNAVAILABLE",
-                            "Аудиоустройство отключено или недоступно. Подключите устройство и запустите сценарий повторно.");
+                    runtime.PausedPosition = position;
+                    reportProgress?.Invoke("playing", position);
                 }
 
-                if (!runtime.EndOfStream && !runtime.SkipRequested && !cancellationToken.IsCancellationRequested)
+                if (runtime.EndOfStream)
                 {
-                    throw new PlaybackException(
-                        "AUDIO_OUTPUT_STOPPED",
-                        "Аудиовыход остановился до завершения файла. Проверьте аудиоустройство и сопоставление выхода.");
+                    output.Stop();
+                    break;
                 }
+
+                await Task.Delay(100, cancellationToken);
+                if (output.PlaybackState == PlaybackState.Stopped)
+                    break;
             }
-            finally
+
+            if (!cancellationToken.IsCancellationRequested)
             {
-                try { output.Stop(); }
-                catch (Exception ex) { runtime.MarkOutputError(ex); }
-                runtime.Detach();
+                if (runtime.OutputError is { } stoppedOutputError)
+                    throw CreateOutputFailure(stoppedOutputError);
+
+                if (!_devices.IsDeviceAvailable(deviceId))
+                    throw new PlaybackException(
+                        "DEVICE_UNAVAILABLE",
+                        "Аудиоустройство отключено или недоступно. Подключите устройство и запустите сценарий повторно.");
+            }
+
+            if (!runtime.EndOfStream && !runtime.SkipRequested && !cancellationToken.IsCancellationRequested)
+            {
+                throw new PlaybackException(
+                    "AUDIO_OUTPUT_STOPPED",
+                    "Аудиовыход остановился до завершения файла. Проверьте аудиоустройство и сопоставление выхода.");
             }
         }
         finally
         {
-            translationSource?.Dispose();
+            try { output.Stop(); }
+            catch (Exception ex) { runtime.MarkOutputError(ex); }
+            runtime.Detach();
         }
     }
 
-    private void SetStepState(int stepNumber, string status, double position, double delayRemaining)
+    private void SetStepState(
+        int stepNumber,
+        string status,
+        double position,
+        double delayRemaining,
+        double? durationSeconds = null)
     {
         lock (_sync)
         {
@@ -828,7 +1354,8 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             {
                 Status = status,
                 PositionSeconds = position,
-                DelayRemainingSeconds = delayRemaining
+                DelayRemainingSeconds = delayRemaining,
+                DurationSeconds = durationSeconds ?? current.DurationSeconds
             };
 
             var next = status is "playing" or "waiting" or "delaying"
@@ -896,10 +1423,10 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             if (active is null) return [];
 
             var current = steps.FirstOrDefault(x => x.Step == _state.CurrentStep);
-            if (current is null) return [];
+            if (current?.RoomId is not Guid roomId) return [];
 
             return [new PlaybackRoomStateDto(
-                current.RoomId,
+                roomId,
                 ToRoomStatus(current.Status),
                 _state.ScenarioId,
                 _state.ScenarioName,
@@ -1038,6 +1565,12 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         return Path.Combine(appDataPath, "Audexa", "Audio", storageFileName);
     }
 
+    private static string GetVideoPath(string storageFileName)
+    {
+        var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        return Path.Combine(appDataPath, "Audexa", "Video", storageFileName);
+    }
+
     private static WaveStream OpenSource(string path)
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
@@ -1097,6 +1630,13 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         throw new PlaybackException("INVALID_OUTPUT", $"Cannot determine output channel from '{outputId}'.");
     }
 
+    private sealed class VideoPlaybackRuntime(int stepNumber)
+    {
+        public int StepNumber { get; } = stepNumber;
+        public bool SkipRequested { get; private set; }
+        public void RequestSkip() => SkipRequested = true;
+    }
+
     private sealed class PlaybackRuntime
     {
         private readonly object _sync = new();
@@ -1108,7 +1648,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         public PlaybackRuntime(
             string deviceId,
             Guid roomId,
-            Guid audioFileId,
+            Guid? audioFileId,
             int roomVolume,
             int audioGainDb,
             Guid? translationAudioFileId = null,
@@ -1125,7 +1665,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
 
         public string DeviceId { get; }
         public Guid RoomId { get; }
-        public Guid AudioFileId { get; }
+        public Guid? AudioFileId { get; }
         public Guid? TranslationAudioFileId { get; }
         public Exception? OutputError { get { lock (_sync) return _outputError; } }
         public int RoomVolume { get; private set; }
@@ -1135,7 +1675,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         public bool EndOfStream { get; private set; }
         public double PausedPosition { get; set; }
 
-        public void Attach(IWavePlayer output, RoutedWaveProvider provider)
+        public void Attach(IWavePlayer output, RoutedWaveProvider? provider)
         {
             lock (_sync) { _output = output; _provider = provider; }
         }
@@ -1195,6 +1735,115 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         {
             lock (_sync)
                 return Math.Pow(10d, _translationAudioGainDb / 20d);
+        }
+    }
+
+    private sealed record RoutedTrackSource(WaveStream Source, IReadOnlyCollection<int> Channels, double Gain);
+
+    private sealed class MultiRoutedWaveProvider : IWaveProvider, IDisposable
+    {
+        private sealed class TrackReader
+        {
+            public TrackReader(RoutedTrackSource track, int sampleRate)
+            {
+                Channels = track.Channels;
+                Gain = track.Gain;
+                Resampler = track.Source.WaveFormat.SampleRate != sampleRate ||
+                            track.Source.WaveFormat.Channels != 1 ||
+                            track.Source.WaveFormat.BitsPerSample != 16
+                    ? new MediaFoundationResampler(track.Source, new WaveFormat(sampleRate, 16, 1)) { ResamplerQuality = 60 }
+                    : null;
+                Input = (IWaveProvider?)Resampler ?? track.Source;
+            }
+
+            public IReadOnlyCollection<int> Channels { get; }
+            public double Gain { get; }
+            public MediaFoundationResampler? Resampler { get; }
+            public IWaveProvider Input { get; }
+            public bool Ended;
+
+            public int ReadFrames(byte[] buffer, int requestedFrames)
+            {
+                if (Ended) return 0;
+                var requestedBytes = requestedFrames * 2;
+                var totalBytes = 0;
+                while (totalBytes < requestedBytes)
+                {
+                    var read = Input.Read(buffer, totalBytes, requestedBytes - totalBytes);
+                    if (read <= 0)
+                    {
+                        Ended = true;
+                        break;
+                    }
+                    totalBytes += read;
+                }
+                return totalBytes / 2;
+            }
+        }
+
+        private readonly WaveFormat _target;
+        private readonly TrackReader[] _tracks;
+        private readonly PlaybackRuntime _runtime;
+
+        public MultiRoutedWaveProvider(IReadOnlyList<RoutedTrackSource> tracks, WaveFormat target, PlaybackRuntime runtime)
+        {
+            if (!AudioSampleFormat.IsSupported(target))
+                throw new PlaybackException("UNSUPPORTED_OUTPUT_FORMAT", $"The endpoint format '{target}' is not supported.");
+            _target = target;
+            _runtime = runtime;
+            _tracks = tracks.Select(x => new TrackReader(x, target.SampleRate)).ToArray();
+            if (_tracks.SelectMany(x => x.Channels).Any(x => x < 0 || x >= target.Channels))
+                throw new PlaybackException("OUTPUT_CHANNEL_OUT_OF_RANGE", $"A requested output channel is outside the endpoint's {target.Channels} channels.");
+        }
+
+        public WaveFormat WaveFormat => _target;
+
+        public int Read(byte[] buffer, int offset, int count)
+        {
+            var frameCount = count / _target.BlockAlign;
+            if (frameCount <= 0) return 0;
+            var bytesPerSample = AudioSampleFormat.BytesPerSample(_target);
+            var maxFrames = 0;
+            var buffers = new byte[_tracks.Length][];
+            var readFrames = new int[_tracks.Length];
+
+            for (var i = 0; i < _tracks.Length; i++)
+            {
+                var track = _tracks[i];
+                if (track.Ended) continue;
+                buffers[i] = new byte[frameCount * 2];
+                readFrames[i] = track.ReadFrames(buffers[i], frameCount);
+                maxFrames = Math.Max(maxFrames, readFrames[i]);
+            }
+
+            if (maxFrames == 0)
+            {
+                if (_tracks.All(x => x.Ended)) _runtime.MarkEndOfStream();
+                return 0;
+            }
+
+            var bytesToWrite = maxFrames * _target.BlockAlign;
+            Array.Clear(buffer, offset, bytesToWrite);
+            for (var i = 0; i < _tracks.Length; i++)
+            {
+                var track = _tracks[i];
+                var source = buffers[i];
+                for (var frame = 0; frame < readFrames[i]; frame++)
+                {
+                    var sample = BitConverter.ToInt16(source, frame * 2) / 32768f * (float)track.Gain;
+                    foreach (var channel in track.Channels)
+                    {
+                        var sampleOffset = offset + frame * _target.BlockAlign + channel * bytesPerSample;
+                        AudioSampleFormat.WriteSample(buffer.AsSpan(sampleOffset, bytesPerSample), _target, sample);
+                    }
+                }
+            }
+            return bytesToWrite;
+        }
+
+        public void Dispose()
+        {
+            foreach (var track in _tracks) track.Resampler?.Dispose();
         }
     }
 

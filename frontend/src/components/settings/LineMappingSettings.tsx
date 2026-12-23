@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { AlertCircle, Check, CircleAlert, Loader2, RefreshCw, Save, X } from "lucide-react"
 
 import type { AudioDevice } from "@/api/audioDevices"
-import type { AudioOutputMapping, AudioSettingsConfig } from "@/api/audioSettings"
+import type { AudioOutputMapping, AudioSettingsConfig, TranslationRouteConfig } from "@/api/audioSettings"
 import type { Room } from "@/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { t } from "@/i18n"
 import { Checkbox } from "../ui/checkbox"
-// import OutputDiagnostics from "./OutputDiagnostics"
+import { Input } from "@/components/ui/input"
 
 type Mapping = AudioOutputMapping
 
@@ -85,6 +85,18 @@ export default function LineMappingSettings({
   const [saveError, setSaveError] = useState<string | null>(null)
   const savedSnapshot = initialMappings
   const savedTranslationOutput = initialTranslationOutput
+  const defaultTranslationRoutes: TranslationRouteConfig[] = [
+    { languageCode: "ru", name: "Русский", transmitterName: "Transmitter #1", rfChannel: null, outputId: "", isEnabled: true },
+    { languageCode: "kk", name: "Қазақша", transmitterName: "Transmitter #2", rfChannel: null, outputId: "", isEnabled: true },
+    { languageCode: "en", name: "English", transmitterName: "Transmitter #3", rfChannel: null, outputId: "", isEnabled: true },
+  ]
+  const initialTranslationRoutes = defaultTranslationRoutes.map((defaultRoute) => {
+    const savedRoute = preserveSavedMappings
+      ? savedConfig?.translationRoutes?.find((route) => route.languageCode === defaultRoute.languageCode)
+      : undefined
+    return savedRoute ? { ...defaultRoute, ...savedRoute } : { ...defaultRoute }
+  })
+  const [translationRoutes, setTranslationRoutes] = useState<TranslationRouteConfig[]>(initialTranslationRoutes)
 
   const roomById = useMemo(
     () => new Map(rooms.map((room) => [room.id, room])),
@@ -118,21 +130,27 @@ export default function LineMappingSettings({
     ? assignedOutputs.get(translationOutput) ?? null
     : null
 
+  const routeOutputIds = translationRoutes.filter((route) => route.isEnabled).map((route) => route.outputId).filter(Boolean)
   const conflictCount = useMemo(() => {
     const usage = new Map<string, number>()
     mappings.forEach((mapping) => {
       if (mapping.outputId) usage.set(mapping.outputId, (usage.get(mapping.outputId) ?? 0) + 1)
     })
-    if (translationOutput) {
+    if (translationOutput && !translationRoutes.some((route) => route.outputId === translationOutput)) {
       usage.set(translationOutput, (usage.get(translationOutput) ?? 0) + 1)
     }
+    translationRoutes.filter((route) => route.isEnabled).forEach((route) => {
+      if (route.outputId) usage.set(route.outputId, (usage.get(route.outputId) ?? 0) + 1)
+    })
     return [...usage.values()].filter((count) => count > 1).length
-  }, [mappings, translationOutput])
+  }, [mappings, translationOutput, translationRoutes])
 
   const assignedCount = mappings.filter((mapping) => mapping.outputId).length
   const freeOutputCount = Math.max(
     0,
-    outputs.length - assignedOutputs.size - (translationOutput && !assignedOutputs.has(translationOutput) ? 1 : 0),
+    outputs.length - assignedOutputs.size -
+      (translationOutput && !assignedOutputs.has(translationOutput) ? 1 : 0) -
+      new Set(routeOutputIds).size,
   )
 
   const isDeviceDirty = Boolean(
@@ -142,7 +160,8 @@ export default function LineMappingSettings({
   const isDirty =
     isDeviceDirty ||
     JSON.stringify(mappings) !== JSON.stringify(savedSnapshot) ||
-    translationOutput !== savedTranslationOutput
+    translationOutput !== savedTranslationOutput ||
+    JSON.stringify(translationRoutes) !== JSON.stringify(initialTranslationRoutes)
 
   const updateMapping = (roomId: string, outputId: string, checked: boolean) => {
     setSaveError(null)
@@ -162,6 +181,7 @@ export default function LineMappingSettings({
     setSaveError(null)
     setMappings(savedSnapshot)
     setTranslationOutput(savedTranslationOutput)
+    setTranslationRoutes(initialTranslationRoutes.map((route) => ({ ...route })))
   }
 
   const handleSave = async () => {
@@ -172,6 +192,7 @@ export default function LineMappingSettings({
       deviceId: selectedDevice.id,
       mappings,
       translationOutputId: translationOutput,
+      translationRoutes: translationRoutes.map((route) => ({ ...route, outputId: route.outputId.trim() })),
     }
 
     setSaveError(null)
@@ -345,7 +366,7 @@ export default function LineMappingSettings({
                               </label>
                             )
                           })}
-                          {outputs.length === 0 && <span className="text-xs text-muted-foreground">Нет доступных выходов</span>}
+                          {outputs.length === 0 && <span className="text-xs text-muted-foreground">{t("settings.lineMapping.noAvailableOutputs")}</span>}
                         </div>
                         <Button
                           type="button"
@@ -445,8 +466,8 @@ export default function LineMappingSettings({
                       setSaveError(null)
                       setTranslationOutput(null)
                     }}
-                    aria-label="Сбросить выход синхроперевода"
-                    title="Сбросить выход синхроперевода"
+                    aria-label={t("settings.lineMapping.clearTranslationOutput")}
+                    title={t("settings.lineMapping.clearTranslationOutput")}
                   >
                     <X className="size-4" />
                   </Button>
@@ -469,6 +490,87 @@ export default function LineMappingSettings({
                   </div>
                 </div>
               </div>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("settings.lineMapping.translationTransmitters")}</div>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("settings.lineMapping.translationTransmittersDescription")}</p>
+                </div>
+                <Badge variant="outline">{t("settings.lineMapping.threeLanguages")}</Badge>
+              </div>
+              <div className="grid gap-2 lg:grid-cols-3">
+                {translationRoutes.map((route) => {
+                  const routeOwner = route.isEnabled ? assignedOutputs.get(route.outputId) : undefined
+                  const hasRouteConflict = route.isEnabled && Boolean(route.outputId) && (
+                    Boolean(routeOwner) ||
+                    translationRoutes.some((other) => other.languageCode !== route.languageCode && other.outputId === route.outputId)
+                  )
+                  const languageLabel = route.languageCode === "ru" ? t("common.languageRussian") : route.languageCode === "kk" ? t("common.languageKazakh") : t("common.languageEnglish")
+                  return (
+                    <div key={route.languageCode} className="min-w-0 space-y-2 rounded-md border bg-card p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-sm font-semibold">{languageLabel}</div>
+                        <Badge variant={route.isEnabled ? "success" : "secondary"}>{route.isEnabled ? t("settings.lineMapping.active") : t("settings.lineMapping.disabled")}</Badge>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-muted-foreground">{t("settings.lineMapping.transmitter")}</label>
+                        <Input
+                          value={route.transmitterName}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value
+                            setTranslationRoutes((current) => current.map((item) => item.languageCode === route.languageCode ? { ...item, transmitterName: value } : item))
+                          }}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-muted-foreground">{t("settings.lineMapping.rfChannel")}</label>
+                        <Input
+                          value={route.rfChannel ?? ""}
+                          onChange={(event) => {
+                            const value = event.currentTarget.value
+                            setTranslationRoutes((current) => current.map((item) => item.languageCode === route.languageCode ? { ...item, rfChannel: value || null } : item))
+                          }}
+                          placeholder={t("settings.lineMapping.rfChannelPlaceholder")}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-muted-foreground">{t("settings.lineMapping.asioOutput")}</label>
+                        <Select
+                          value={route.outputId || "__none__"}
+                          onValueChange={(value) => {
+                            const outputId = value && value !== "__none__" ? value : ""
+                            setTranslationRoutes((current) => current.map((item) => item.languageCode === route.languageCode ? { ...item, outputId } : item))
+                          }}
+                        >
+                          <SelectTrigger className="h-8 text-xs"><SelectValue>{route.outputId ? outputById.get(route.outputId)?.name ?? route.outputId : t("settings.lineMapping.notAssigned")}</SelectValue></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">{t("settings.lineMapping.notAssigned")}</SelectItem>
+                            {outputs.map((output) => {
+                              const usedByRoom = assignedOutputs.has(output.id)
+                              const usedByOtherRoute = translationRoutes.some((other) => other.isEnabled && other.languageCode !== route.languageCode && other.outputId === output.id)
+                              return <SelectItem key={output.id} value={output.id} disabled={usedByRoom || usedByOtherRoute}>{output.name}</SelectItem>
+                            })}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex items-center justify-between border-t pt-2">
+                        <label className="flex items-center gap-2 text-xs">
+                          <Checkbox checked={route.isEnabled} onCheckedChange={(checked) => setTranslationRoutes((current) => current.map((item) => item.languageCode === route.languageCode ? { ...item, isEnabled: checked === true } : item))} />
+                          {t("settings.lineMapping.useRoute")}
+                        </label>
+                        {hasRouteConflict && <Badge variant="destructive" className="text-[10px]">{t("settings.lineMapping.conflict")}</Badge>}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">{t("settings.lineMapping.transmitterHint")}</p>
             </div>
 
             {/* <OutputDiagnostics

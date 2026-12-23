@@ -212,7 +212,8 @@ public class AudioFileService : IAudioFileService
             audioFile.StorageFileName);
 
         var usedByScenario = _db.ScenarioSteps
-            .Any(x => x.AudioFileId == id);
+            .Any(x => x.AudioFileId == id || x.TranslationAudioFileId == id) ||
+            _db.ScenarioStepAudioTracks.Any(x => x.AudioFileId == id);
 
         if (usedByScenario)
         {

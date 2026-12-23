@@ -23,6 +23,7 @@ import { audioSettingsApi, type AudioSettingsConfig } from "@/api/audioSettings"
 import type { Room } from "@/types"
 import { toast } from "@/lib/toast"
 import { logger } from "@/lib/logger"
+import { BookOpen } from "lucide-react"
 
 const AUDIO_DEVICES_QUERY_KEY = ["audio-devices"] as const
 const AUDIO_SETTINGS_QUERY_KEY = ["audio-settings"] as const
@@ -94,7 +95,21 @@ function isAudioSettingsConfig(value: unknown): value is AudioSettingsConfig {
         (item.outputId === null || typeof item.outputId === "string")
       )
     }) &&
-    (config.translationOutputId === null || typeof config.translationOutputId === "string")
+    (config.translationOutputId === null || typeof config.translationOutputId === "string") &&
+    (config.translationRoutes === undefined || (
+      Array.isArray(config.translationRoutes) && config.translationRoutes.every((route) => {
+        if (!route || typeof route !== "object") return false
+        const item = route as Record<string, unknown>
+        return (
+          (item.languageCode === "ru" || item.languageCode === "kk" || item.languageCode === "en") &&
+          typeof item.name === "string" &&
+          typeof item.transmitterName === "string" &&
+          (item.rfChannel === null || typeof item.rfChannel === "string") &&
+          typeof item.outputId === "string" &&
+          typeof item.isEnabled === "boolean"
+        )
+      })
+    ))
   )
 }
 
@@ -347,7 +362,10 @@ export default function Settings({ rooms, onOpenOnboarding }: SettingsProps) {
                 <h3 className="text-sm font-medium">{t("onboarding.title")}</h3>
                 <p className="text-xs text-muted-foreground">{t("onboarding.subtitle")}</p>
               </div>
-              <Button onClick={onOpenOnboarding}>{t("onboarding.start")}</Button>
+              <Button onClick={onOpenOnboarding}>
+                <BookOpen className="size-3.5" />
+                {t("onboarding.start")}
+              </Button>
             </div>
           </SettingsSection>
 
