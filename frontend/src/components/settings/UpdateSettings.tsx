@@ -105,6 +105,44 @@ function compareVersions(
   return 0
 }
 
+function renderReleaseNotes(markdown: string) {
+  return markdown.split(/\\r?\\n/).map((line, index) => {
+    const trimmed = line.trim()
+
+    if (!trimmed) return <div key={index} className="h-1" />
+    if (/^---+$/.test(trimmed)) {
+      return <hr key={index} className="my-3 border-border/70" />
+    }
+
+    const heading = /^(#{1,3})\\s+(.+)$/.exec(trimmed)
+    if (heading) {
+      const level = heading[1].length
+      return (
+        <p
+          key={index}
+          className={level === 1
+            ? "mt-3 text-sm font-semibold text-foreground first:mt-0"
+            : "mt-2 text-xs font-semibold text-foreground"}
+        >
+          {heading[2]}
+        </p>
+      )
+    }
+
+    const bullet = /^(?:[-*+]\\s+|\\d+\\.\\s+)(.+)$/.exec(trimmed)
+    if (bullet) {
+      return (
+        <div key={index} className="flex gap-2 pl-1 text-sm text-muted-foreground">
+          <span aria-hidden="true">•</span>
+          <span>{bullet[1]}</span>
+        </div>
+      )
+    }
+
+    return <p key={index} className="text-sm text-muted-foreground">{trimmed}</p>
+  })
+}
+
 function getWebViewBridge(): WebViewBridge | null {
   const windowWithBridge = window as Window & {
     chrome?: { webview?: WebViewBridge }
@@ -321,9 +359,14 @@ export default function UpdateSettings() {
                 </p>
 
                 {update.releaseNotes && (
-                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                    {update.releaseNotes}
-                  </p>
+                  <div className="space-y-1 border-t border-primary/15 pt-3">
+                    <p className="text-xs font-semibold text-foreground">
+                      {t("settings.updates.releaseNotes")}
+                    </p>
+                    <div className="space-y-1">
+                      {renderReleaseNotes(update.releaseNotes)}
+                    </div>
+                  </div>
                 )}
               </div>
             )}

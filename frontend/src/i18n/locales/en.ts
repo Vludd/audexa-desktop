@@ -1,5 +1,4 @@
 import type { TranslationTree } from "../types"
-
 import { ru } from "./ru"
 
 type Widen<T> = T extends string ? string : { [K in keyof T]: Widen<T[K]> }
@@ -889,6 +888,7 @@ export const en: Widen<typeof ru> = {
       startingInstall: "Starting the updater. Audexa will close and reopen after the update.",
       lastChecked: "Last checked: {time}",
       notChecked: "Updates have not been checked yet",
+      releaseNotes: "What's included in this update",
     },
     sections: {
       general: {
