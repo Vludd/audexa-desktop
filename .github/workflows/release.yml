@@ -250,13 +250,138 @@ jobs:
           Write-Host "Installer: $InstallerPath"
           Write-Host "Media Agent: $AgentArchiveName"
 
+
+      - name: Generate release notes from commits
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $CurrentVersion = [version]$env:RELEASE_VERSION
+
+          # Find the newest existing stable release tag older than this release.
+          $Tags = @(git tag --list "v*" --sort=-version:refname)
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to list Git tags."
+          }
+
+          $PreviousTag = $null
+          foreach ($Tag in $Tags) {
+            $TagVersionText = $Tag -replace "^[vV]", ""
+            $TagVersion = [version]::new(0, 0, 0)
+            if ([version]::TryParse($TagVersionText, [ref]$TagVersion) -and
+                $TagVersion -lt $CurrentVersion) {
+              $PreviousTag = $Tag
+              break
+            }
+          }
+
+          if ($PreviousTag) {
+            $Range = "$PreviousTag..HEAD"
+            Write-Host "Generating release notes from $Range"
+          }
+          else {
+            $Range = "HEAD"
+            Write-Host "No previous release tag found. Including available commit history."
+          }
+
+          # Record separator (RS) and unit separator (US) keep commit subjects
+          # and bodies unambiguous when passed through PowerShell.
+          $RawLog = (git log --no-merges --format="%s%x1f%b%x1e" $Range | Out-String)
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to read commit history."
+          }
+
+          $Sections = [ordered]@{
+            "✨ New Features" = [System.Collections.Generic.List[string]]::new()
+            "🔧 Improvements" = [System.Collections.Generic.List[string]]::new()
+            "🐛 Bug Fixes" = [System.Collections.Generic.List[string]]::new()
+            "⚠️ Breaking Changes" = [System.Collections.Generic.List[string]]::new()
+            "📦 Other Changes" = [System.Collections.Generic.List[string]]::new()
+          }
+
+          foreach ($Record in ($RawLog -split [char]0x1e)) {
+            if ([string]::IsNullOrWhiteSpace($Record)) { continue }
+
+            $Parts = $Record -split [char]0x1f, 2
+            $Subject = $Parts[0].Trim()
+            $Body = if ($Parts.Count -gt 1) { $Parts[1].Trim() } else { "" }
+            if ([string]::IsNullOrWhiteSpace($Subject)) { continue }
+
+            $Section = "📦 Other Changes"
+            $Description = $Subject
+
+            if ($Subject -match '^(?<type>[a-zA-Z]+)(?:\([^)]+\))?(?<breaking>!)?:\s*(?<description>.+)$') {
+              $Type = $Matches.type.ToLowerInvariant()
+              $IsBreaking = ($Matches.breaking -eq "!") -or
+                            ($Body -match '(?im)^BREAKING CHANGE:')
+              $Description = $Matches.description.Trim()
+
+              if ($IsBreaking) {
+                $Section = "⚠️ Breaking Changes"
+              }
+              else {
+                switch ($Type) {
+                  "feat" { $Section = "✨ New Features" }
+                  "fix"  { $Section = "🐛 Bug Fixes" }
+                  { $_ -in @("perf", "refactor", "style", "build", "ci") } {
+                    $Section = "🔧 Improvements"
+                  }
+                  default { $Section = "📦 Other Changes" }
+                }
+              }
+            }
+            elseif ($Body -match '(?im)^BREAKING CHANGE:') {
+              $Section = "⚠️ Breaking Changes"
+            }
+
+            $Sections[$Section].Add("- $Description")
+          }
+
+          $Lines = [System.Collections.Generic.List[string]]::new()
+          $Lines.Add("# Audexa v$env:RELEASE_VERSION")
+          $Lines.Add("")
+          $HistoryStart = if ($PreviousTag) {
+            $PreviousTag
+          }
+          else {
+            "the beginning of available history"
+          }
+          $Lines.Add("Release notes generated from $HistoryStart.")
+          $Lines.Add("")
+
+          foreach ($SectionName in $Sections.Keys) {
+            if ($Sections[$SectionName].Count -eq 0) { continue }
+            $Lines.Add("## $SectionName")
+            foreach ($Item in $Sections[$SectionName]) {
+              $Lines.Add($Item)
+            }
+            $Lines.Add("")
+          }
+
+          $TotalChanges = ($Sections.Values | ForEach-Object { $_.Count } | Measure-Object -Sum).Sum
+          if (-not $TotalChanges) {
+            $Lines.Add("No user-facing changes were detected in commit messages.")
+            $Lines.Add("")
+          }
+
+          $Lines.Add("---")
+          if ($PreviousTag) {
+            $CompareUrl = "https://github.com/${{ github.repository }}/compare/$PreviousTag...v$env:RELEASE_VERSION"
+            $Lines.Add("[Full commit history]($CompareUrl)")
+          }
+
+          $Lines | Set-Content "release-notes.md" -Encoding utf8
+          Write-Host "Generated release-notes.md"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version }}
           name: Audexa v${{ inputs.version }}
           target_commitish: ${{ github.sha }}
-          generate_release_notes: true
+          generate_release_notes: false
+          body_path: release-notes.md
           fail_on_unmatched_files: true
           files: |
             Audexa-Update-${{ inputs.version }}-win-x64.zip
