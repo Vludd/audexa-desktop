@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { AlertCircle, CheckCircle2, Download, RefreshCw } from "lucide-react"
 
 import { updatesApi, type UpdateCheckResponse } from "@/api/updates"
@@ -105,42 +105,124 @@ function compareVersions(
   return 0
 }
 
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const tokenPattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s)]+)/g
+  const nodes: ReactNode[] = []
+  let lastIndex = 0
+
+  for (const match of text.matchAll(tokenPattern)) {
+    const value = match[0]
+    const index = match.index ?? 0
+
+    if (index > lastIndex) {
+      nodes.push(text.slice(lastIndex, index))
+    }
+
+    if (value.startsWith("**")) {
+      nodes.push(<strong key={`strong-${index}`} className="font-semibold text-foreground">{value.slice(2, -2)}</strong>)
+    } else if (value.startsWith("*") || value.startsWith("_")) {
+      nodes.push(<em key={`em-${index}`}>{value.slice(1, -1)}</em>)
+    } else if (value.startsWith("`")) {
+      nodes.push(<code key={`code-${index}`} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">{value.slice(1, -1)}</code>)
+    } else {
+      const markdownLink = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(value)
+      const url = markdownLink?.[2] ?? (value.startsWith("http") ? value : null)
+      const label = markdownLink?.[1] ?? url
+
+      if (url && label) {
+        nodes.push(
+          <a
+            key={`link-${index}`}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-2 hover:opacity-80"
+          >
+            {label}
+          </a>,
+        )
+      } else {
+        nodes.push(value)
+      }
+    }
+
+    lastIndex = index + value.length
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex))
+  }
+
+  return nodes
+}
+
 function renderReleaseNotes(markdown: string) {
-  return markdown.split(/\\r?\\n/).map((line, index) => {
-    const trimmed = line.trim()
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n")
+  const elements: ReactNode[] = []
+  let listItems: string[] = []
 
-    if (!trimmed) return <div key={index} className="h-1" />
-    if (/^---+$/.test(trimmed)) {
-      return <hr key={index} className="my-3 border-border/70" />
+  const flushList = () => {
+    if (listItems.length === 0) return
+
+    elements.push(
+      <ul key={`list-${elements.length}`} className="my-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+        {listItems.map((item, index) => (
+          <li key={index}>{renderInlineMarkdown(item)}</li>
+        ))}
+      </ul>,
+    )
+    listItems = []
+  }
+
+  lines.forEach((rawLine, index) => {
+    const line = rawLine.trim()
+
+    if (!line) {
+      flushList()
+      return
     }
 
-    const heading = /^(#{1,3})\\s+(.+)$/.exec(trimmed)
+    if (/^---+$/.test(line)) {
+      flushList()
+      elements.push(<hr key={`hr-${index}`} className="my-3 border-border/70" />)
+      return
+    }
+
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line)
     if (heading) {
+      flushList()
       const level = heading[1].length
-      return (
+      elements.push(
         <p
-          key={index}
+          key={`heading-${index}`}
           className={level === 1
-            ? "mt-3 text-sm font-semibold text-foreground first:mt-0"
-            : "mt-2 text-xs font-semibold text-foreground"}
+            ? "mt-3 text-base font-semibold text-foreground first:mt-0"
+            : level === 2
+              ? "mt-3 text-sm font-semibold text-foreground"
+              : "mt-2 text-sm font-medium text-foreground"}
         >
-          {heading[2]}
-        </p>
+          {renderInlineMarkdown(heading[2])}
+        </p>,
       )
+      return
     }
 
-    const bullet = /^(?:[-*+]\\s+|\\d+\\.\\s+)(.+)$/.exec(trimmed)
+    const bullet = /^(?:[-*+]\s+|\d+\.\s+)(.+)$/.exec(line)
     if (bullet) {
-      return (
-        <div key={index} className="flex gap-2 pl-1 text-sm text-muted-foreground">
-          <span aria-hidden="true">•</span>
-          <span>{bullet[1]}</span>
-        </div>
-      )
+      listItems.push(bullet[1])
+      return
     }
 
-    return <p key={index} className="text-sm text-muted-foreground">{trimmed}</p>
+    flushList()
+    elements.push(
+      <p key={`paragraph-${index}`} className="my-1 text-sm leading-relaxed text-muted-foreground">
+        {renderInlineMarkdown(line)}
+      </p>,
+    )
   })
+
+  flushList()
+  return elements
 }
 
 function getWebViewBridge(): WebViewBridge | null {
@@ -359,14 +441,19 @@ export default function UpdateSettings() {
                 </p>
 
                 {update.releaseNotes && (
-                  <div className="space-y-1 border-t border-primary/15 pt-3">
-                    <p className="text-xs font-semibold text-foreground">
-                      {t("settings.updates.releaseNotes")}
-                    </p>
-                    <div className="space-y-1">
+                  <details className="group border-t border-primary/15 pt-3">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
+                      <span>{t("settings.updates.releaseNotes")}</span>
+                      <span className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true">
+                        <svg viewBox="0 0 20 20" fill="none" className="size-4" xmlns="http://www.w3.org/2000/svg">
+                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    </summary>
+                    <div className="mt-3 max-h-80 space-y-1 overflow-y-auto pr-1">
                       {renderReleaseNotes(update.releaseNotes)}
                     </div>
-                  </div>
+                  </details>
                 )}
               </div>
             )}
