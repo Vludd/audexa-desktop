@@ -100,7 +100,7 @@ Copy-Item (Join-Path $FrontendOutput "*") $PublishFrontend -Recurse -Force
 
 # Publish backend
 Publish-DotNetProject `
-    -ProjectPath (Join-Path $Root "backend\audexa-backend\audexa-backend.csproj") `
+    -ProjectPath (Join-Path $Root "backend\Audexa.Backend\Audexa.Backend.csproj") `
     -OutputPath (Join-Path $Publish "backend")
 
 # Never ship a developer-local appsettings.json (it may contain production secrets).
@@ -129,7 +129,7 @@ Publish-DotNetProject `
 $MediaAgentOutput = Join-Path $Publish "media-agent"
 Invoke-Checked "dotnet" @(
     "publish",
-    (Join-Path $Root "backend\audexa-media-agent\Audexa.MediaAgent.csproj"),
+    (Join-Path $Root "backend\Audexa.MediaAgent\Audexa.MediaAgent.csproj"),
     "-c", "Release",
     "-r", "win-x64",
     "--self-contained", "true",
@@ -141,13 +141,13 @@ Invoke-Checked "dotnet" @(
     "-o", $MediaAgentOutput
 )
 
-$AgentExampleConfig = Join-Path $Root "backend\audexa-media-agent\appsettings.example.json"
+$AgentExampleConfig = Join-Path $Root "backend\Audexa.MediaAgent\appsettings.example.json"
 if (-not (Test-Path $AgentExampleConfig -PathType Leaf)) {
     throw "Media Agent example configuration is missing: $AgentExampleConfig"
 }
 Copy-Item $AgentExampleConfig (Join-Path $MediaAgentOutput "appsettings.example.json") -Force
 
-$AgentReadme = Join-Path $Root "backend\audexa-media-agent\README.md"
+$AgentReadme = Join-Path $Root "backend\Audexa.MediaAgent\README.md"
 if (Test-Path $AgentReadme -PathType Leaf) {
     Copy-Item $AgentReadme (Join-Path $MediaAgentOutput "README.md") -Force
 }

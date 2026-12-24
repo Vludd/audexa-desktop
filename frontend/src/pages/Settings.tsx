@@ -11,6 +11,7 @@ import LoggingSettings from "@/components/settings/LoggingSettings"
 import StartupSettings from "@/components/settings/StartupSettings"
 import ThemeSettings from "@/components/settings/ThemeSettings"
 import UpdateSettings from "@/components/settings/UpdateSettings"
+import SecuritySettings from "@/components/settings/SecuritySettings"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
 
 import {
@@ -367,6 +368,13 @@ export default function Settings({ rooms, onOpenOnboarding }: SettingsProps) {
                 {t("onboarding.start")}
               </Button>
             </div>
+          </SettingsSection>
+
+          <SettingsSection
+            title="Безопасность"
+            description="Защита доступа к Audexa"
+          >
+            <SecuritySettings />
           </SettingsSection>
 
           <SettingsSection

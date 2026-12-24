@@ -19,7 +19,9 @@ export function useMediaHosts() {
     let active = true
     const hubUrl = `${API_BASE_URL.replace(/\/+$/, "")}/hubs/media-hosts-ui`
     const connection = new HubConnectionBuilder()
-      .withUrl(hubUrl)
+      .withUrl(hubUrl, {
+        accessTokenFactory: () => sessionStorage.getItem("audexa.session.token") ?? "",
+      })
       .withAutomaticReconnect()
       .configureLogging(import.meta.env.DEV ? LogLevel.Information : LogLevel.Warning)
       .build()

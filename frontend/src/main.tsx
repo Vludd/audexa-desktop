@@ -6,6 +6,7 @@ import App from "./App"
 import { queryClient } from "@/lib/queryClient"
 import { ThemeProvider } from "@/components/ThemeProvider"
 import { AudioSystemProvider } from "@/context/AudioSystemContext"
+import AuthGate from "@/components/security/AuthGate"
 import audexaIcon from "../../assets/branding/audexa-icon.svg?no-inline"
 
 import "./index.css"
@@ -20,9 +21,11 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AudioSystemProvider>
-          <App />
-        </AudioSystemProvider>
+        <AuthGate>
+          <AudioSystemProvider>
+            <App />
+          </AudioSystemProvider>
+        </AuthGate>
       </ThemeProvider>
     </QueryClientProvider>
   </React.StrictMode>

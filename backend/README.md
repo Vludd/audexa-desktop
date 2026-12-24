@@ -16,7 +16,7 @@ The Backend is the local ASP.NET Core service used by Audexa Desktop and remote 
 
 ```text
 backend/
-├── audexa-backend/
+├── Audexa.Backend/
 │   ├── Controllers/       # REST API endpoints
 │   ├── Data/              # EF Core DbContext
 │   ├── DTOs/              # API contracts
@@ -26,9 +26,9 @@ backend/
 │   ├── Models/            # Persistence models
 │   ├── Services/          # Application and background services
 │   ├── Program.cs
-│   └── audexa-backend.csproj
-├── audexa-media-agent/    # Separate Windows playback process
-└── audexa-backend.sln
+│   └── Audexa.Backend.csproj
+├── Audexa.MediaAgent/     # Separate Windows playback process
+└── Audexa.Backend.sln
 ```
 
 ## Requirements
@@ -48,9 +48,9 @@ dotnet --version
 Run these commands from the repository root:
 
 ```powershell
-dotnet restore .\backend\audexa-backend.sln
-dotnet build .\backend\audexa-backend.sln
-dotnet run --project .\backend\audexa-backend\audexa-backend.csproj
+dotnet restore .\backend\Audexa.Backend.sln
+dotnet build .\backend\Audexa.Backend.sln
+dotnet run --project .\backend\Audexa.Backend\Audexa.Backend.csproj
 ```
 
 The Backend listens on all network interfaces so paired Media Agents can connect over the LAN. The default configuration is:
@@ -80,10 +80,10 @@ The Backend applies EF Core migrations automatically during startup. A separate 
 To manage migrations manually, install `dotnet-ef` compatible with EF Core 8 and run from the repository root:
 
 ```powershell
-dotnet ef migrations list --project .\backend\audexa-backend\audexa-backend.csproj
-dotnet ef migrations add <MigrationName> --project .\backend\audexa-backend\audexa-backend.csproj
-dotnet ef database update --project .\backend\audexa-backend\audexa-backend.csproj
-dotnet ef migrations remove --project .\backend\audexa-backend\audexa-backend.csproj
+dotnet ef migrations list --project .\backend\Audexa.Backend\Audexa.Backend.csproj
+dotnet ef migrations add <MigrationName> --project .\backend\Audexa.Backend\Audexa.Backend.csproj
+dotnet ef database update --project .\backend\Audexa.Backend\Audexa.Backend.csproj
+dotnet ef migrations remove --project .\backend\Audexa.Backend\Audexa.Backend.csproj
 ```
 
 Commit migration source files together with the model changes that require them.
@@ -114,7 +114,7 @@ SignalR endpoints:
 - `/hubs/media-hosts` — authenticated Media Agent connection.
 - `/hubs/media-hosts-ui` — Frontend updates about Media Hosts and playback commands.
 
-For exact request and response contracts, use the DTOs and controller actions in `audexa-backend/`. Swagger is available in Development.
+For exact request and response contracts, use the DTOs and controller actions in `Audexa.Backend/`. Swagger is available in Development.
 
 ## Pairing and Media Host security
 
@@ -130,7 +130,7 @@ All administrative Media Host management endpoints are loopback-only. The LAN pa
 
 UDP discovery on port `18081` only returns a candidate Backend address. It is not authentication. The current Backend uses HTTP rather than TLS, so pairing codes and Agent credentials must only traverse a trusted LAN. Do not expose the Backend or pairing flow to an untrusted network until HTTPS with appropriate certificate validation or pinning is implemented.
 
-See [Media Agent README](audexa-media-agent/README.md) for the Agent-side setup and recovery procedure.
+See [Media Agent README](Audexa.MediaAgent/README.md) for the Agent-side setup and recovery procedure.
 
 ## Data locations
 
@@ -147,8 +147,8 @@ Media files are stored on disk; SQLite stores their metadata and storage file na
 
 ## Development notes
 
-- The solution file is `backend/audexa-backend.sln`.
-- The Backend project is `backend/audexa-backend/audexa-backend.csproj`.
+- The solution file is `backend/Audexa.Backend.sln`.
+- The Backend project is `backend/Audexa.Backend/Audexa.Backend.csproj`.
 - The Media Agent is a separate project and is published separately from the Backend.
 - Video `RoomOutput` decodes the first embedded soundtrack with the bundled FFmpeg runtime and routes it through the same mapped NAudio outputs as regular audio. FFmpeg's LGPL third-party notice is copied beside the Backend publish output.
 - Keep API DTOs, Frontend API clients, and SignalR event contracts in sync.

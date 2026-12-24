@@ -93,7 +93,7 @@ Audexa is composed of four cooperating parts:
 - The Agent protects its credential with Windows DPAPI (`CurrentUser`) under `%APPDATA%\Audexa\MediaAgent`.
 - The current Backend configuration uses HTTP. Keep Backend and Agent traffic on a trusted LAN; do not expose pairing or device credentials to untrusted networks. HTTPS with proper certificate validation or pinning is required before such deployment.
 
-See [Media Agent documentation](backend/audexa-media-agent/README.md) for setup and recovery details.
+See [Media Agent documentation](backend/Audexa.MediaAgent/README.md) for setup and recovery details.
 
 ## Install
 
@@ -103,7 +103,7 @@ Audexa is distributed for Windows x64. To install a published desktop release:
 2. Download `Audexa-Setup-<version>-x64.exe` from the release assets.
 3. Run the installer.
 
-The Media Agent is distributed separately as `Audexa-MediaAgent-<version>-win-x64.zip`. Extract it on each playback computer and follow the [Media Agent setup guide](backend/audexa-media-agent/README.md).
+The Media Agent is distributed separately as `Audexa-MediaAgent-<version>-win-x64.zip`. Extract it on each playback computer and follow the [Media Agent setup guide](backend/Audexa.MediaAgent/README.md).
 
 ## Repository layout
 
@@ -112,8 +112,8 @@ audexa-desktop/
 ├── frontend/                    # React + TypeScript UI
 │   └── docs/                    # Frontend-specific engineering notes
 ├── backend/
-│   ├── audexa-backend/          # ASP.NET Core API and services
-│   └── audexa-media-agent/      # Remote Windows playback agent
+│   ├── Audexa.Backend/          # ASP.NET Core API and services
+│   └── Audexa.MediaAgent/       # Remote Windows playback agent
 ├── desktop/
 │   ├── Audexa.Desktop/          # C# WebView2 desktop shell
 │   └── Audexa.Updater/          # Windows updater executable
@@ -132,7 +132,7 @@ audexa-desktop/
 |---|---|
 | [Frontend README](frontend/README.md) | Frontend setup, development server, API configuration, and scripts |
 | [Backend README](backend/README.md) | Backend setup, API areas, database, storage, and pairing |
-| [Media Agent README](backend/audexa-media-agent/README.md) | Agent setup, pairing, network, publishing, and recovery |
+| [Media Agent README](backend/Audexa.MediaAgent/README.md) | Agent setup, pairing, network, publishing, and recovery |
 | [Build and release guide](docs/BUILD-OTA.md) | Local build, installer, release workflow, and updater |
 | [OTA manifest format](ota/README.md) | `latest.json` schema consumed by the updater |
 | [Settings persistence inventory](frontend/docs/settings-persistence.md) | Verified frontend/backend persistence behavior |
@@ -143,7 +143,7 @@ Requirements and exact build/release steps are documented in [Build and release]
 
 ```powershell
 # Terminal 1 — from the repository root
-dotnet run --project .\backend\audexa-backend\audexa-backend.csproj
+dotnet run --project .\backend\Audexa.Backend\Audexa.Backend.csproj
 
 # Terminal 2 — from the repository root
 cd frontend

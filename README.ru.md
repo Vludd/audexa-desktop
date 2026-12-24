@@ -93,7 +93,7 @@ Audexa состоит из четырёх взаимодействующих к�
 - Агент защищает учётные данные с помощью Windows DPAPI (`CurrentUser`) и хранит их в `%APPDATA%\Audexa\MediaAgent`.
 - Текущая конфигурация Backend использует HTTP. Размещайте Backend и агентов только в доверенной локальной сети. Для работы через недоверенные сети потребуется HTTPS с проверкой или закреплением сертификата.
 
-Инструкции по установке и восстановлению подключения приведены в [README Media Agent](backend/audexa-media-agent/README.md).
+Инструкции по установке и восстановлению подключения приведены в [README Media Agent](backend/Audexa.MediaAgent/README.md).
 
 ## Установка
 
@@ -103,7 +103,7 @@ Audexa распространяется для Windows x64. Для устано�
 2. Скачайте установщик `Audexa-Setup-<version>-x64.exe` из списка файлов релиза.
 3. Запустите установщик.
 
-Media Agent распространяется отдельно в архиве `Audexa-MediaAgent-<version>-win-x64.zip`. Распакуйте его на каждом компьютере воспроизведения и следуйте [инструкции по настройке Media Agent](backend/audexa-media-agent/README.md).
+Media Agent распространяется отдельно в архиве `Audexa-MediaAgent-<version>-win-x64.zip`. Распакуйте его на каждом компьютере воспроизведения и следуйте [инструкции по настройке Media Agent](backend/Audexa.MediaAgent/README.md).
 
 ## Структура репозитория
 
@@ -112,8 +112,8 @@ audexa-desktop/
 ├── frontend/                    # React + TypeScript UI
 │   └── docs/                    # Документация фронтенда
 ├── backend/
-│   ├── audexa-backend/          # ASP.NET Core API и сервисы
-│   └── audexa-media-agent/      # Агент воспроизведения Windows
+│   ├── Audexa.Backend/          # ASP.NET Core API и сервисы
+│   └── Audexa.MediaAgent/       # Агент воспроизведения Windows
 ├── desktop/
 │   ├── Audexa.Desktop/          # C# Desktop Shell на WebView2
 │   └── Audexa.Updater/          # Исполняемый модуль обновления
@@ -132,7 +132,7 @@ audexa-desktop/
 |---|---|
 | [Frontend README](frontend/README.md) | Настройка и разработка фронтенда |
 | [Backend README](backend/README.md) | Backend, API, база данных, файлы и Pairing |
-| [Media Agent README](backend/audexa-media-agent/README.md) | Установка, подключение, сеть, сборка и восстановление агента |
+| [Media Agent README](backend/Audexa.MediaAgent/README.md) | Установка, подключение, сеть, сборка и восстановление агента |
 | [Сборка и релизы](docs/BUILD-OTA.md) | Локальная сборка, установщик, релизный workflow и обновления |
 | [Формат OTA-манифеста](ota/README.md) | Структура `latest.json`, используемого модулем обновления |
 | [Хранение настроек](frontend/docs/settings-persistence.md) | Проверенное поведение хранения данных во Frontend и Backend |
@@ -143,7 +143,7 @@ audexa-desktop/
 
 ```powershell
 # Терминал 1 — из корня репозитория
-dotnet run --project .\backend\audexa-backend\audexa-backend.csproj
+dotnet run --project .\backend\Audexa.Backend\Audexa.Backend.csproj
 
 # Терминал 2 — из корня репозитория
 cd frontend

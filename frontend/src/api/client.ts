@@ -107,6 +107,10 @@ export async function apiRequest<T>(
   const url = apiUrl(path)
   const startedAt = performance.now()
   const headers = new Headers(options?.headers)
+  const sessionToken = typeof sessionStorage !== "undefined"
+    ? sessionStorage.getItem("audexa.session.token")
+    : null
+  if (sessionToken) headers.set("Authorization", `Bearer ${sessionToken}`)
 
   if (!(options?.body instanceof FormData)) {
     headers.set("Content-Type", "application/json")
