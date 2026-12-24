@@ -54,6 +54,12 @@ export default function App() {
 
   const queryClient = useQueryClient()
   const [page, setPage] = useState<Page>("dashboard")
+  const [currentRole] = useState(() => {
+    try {
+      const user = JSON.parse(sessionStorage.getItem("audexa.session.user") ?? "null")
+      return typeof user?.role === "string" ? user.role : "Viewer"
+    } catch { return "Viewer" }
+  })
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(shouldShowOnboarding)
   const handleOnboardingOpenChange = (open: boolean) => {
     setIsOnboardingOpen(open)
@@ -165,6 +171,7 @@ export default function App() {
         <Sidebar
           current={page}
           onChange={setPage}
+          role={currentRole}
         />
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
@@ -362,7 +369,7 @@ export default function App() {
             />
           )}
 
-          {page === "mediahosts" && (
+          {page === "mediahosts" && currentRole === "Administrator" && (
             <MediaHosts 
               connectionState={connectionState}
               onRetry={() => { 
@@ -371,11 +378,11 @@ export default function App() {
             />
           )}
 
-          {page === "settings" && (
+          {page === "settings" && currentRole === "Administrator" && (
             <Settings rooms={rooms} onOpenOnboarding={() => setIsOnboardingOpen(true)} />
           )}
 
-          {page === "logs" && (
+          {page === "logs" && currentRole === "Administrator" && (
             <Logs
               logs={logs}
               onClear={clearLogs}

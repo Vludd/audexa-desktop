@@ -10,6 +10,8 @@ import {
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { apiRequest } from "@/api/client"
+import { LogOut } from "lucide-react"
 import { t, type TranslationKey } from "@/i18n"
 import type { Page } from "../types"
 import audexaIcon from "../../../assets/branding/audexa-icon.svg"
@@ -17,6 +19,7 @@ import audexaIcon from "../../../assets/branding/audexa-icon.svg"
 interface Props {
   current: Page
   onChange: (page: Page) => void
+  role: string
 }
 
 const NAV: { page: Page; labelKey: TranslationKey; Icon: typeof Home }[] = [
@@ -33,7 +36,14 @@ const UTILITY_NAV: { page: Page; labelKey: TranslationKey; Icon: typeof Home }[]
   { page: "logs", labelKey: "nav.logs", Icon: ScrollText },
 ]
 
-export default function Sidebar({ current, onChange }: Props) {
+export default function Sidebar({ current, onChange, role }: Props) {
+  const isAdmin = role === "Administrator"
+  async function logout() {
+    try { await apiRequest("/api/auth/logout", { method: "POST" }) } catch { /* clear local token even if backend is offline */ }
+    sessionStorage.removeItem("audexa.session.token")
+    sessionStorage.removeItem("audexa.session.user")
+    window.location.reload()
+  }
   return (
     <aside className="flex w-16 shrink-0 flex-col border-r bg-card lg:w-[228px]">
       <div className="border-b px-2 pb-3.5 pt-4 lg:px-4">
@@ -55,7 +65,7 @@ export default function Sidebar({ current, onChange }: Props) {
 
       <nav className="flex min-h-0 flex-1 flex-col p-2">
         <div className="flex flex-col gap-0.5">
-          {NAV.map(({ page, labelKey, Icon }) => {
+          {NAV.filter(({ page }) => isAdmin || page !== "mediahosts").map(({ page, labelKey, Icon }) => {
           const active = current === page
           return (
             <button
@@ -81,7 +91,7 @@ export default function Sidebar({ current, onChange }: Props) {
 
         <div className="mt-auto border-t pt-2">
           <div className="flex flex-col gap-0.5">
-            {UTILITY_NAV.map(({ page, labelKey, Icon }) => {
+            {UTILITY_NAV.filter(({ page }) => isAdmin || (page !== "settings" && page !== "logs")).map(({ page, labelKey, Icon }) => {
               const active = current === page
               return (
                 <button
@@ -104,6 +114,16 @@ export default function Sidebar({ current, onChange }: Props) {
               )
             })}
           </div>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="mt-2 flex h-8 w-full items-center justify-center gap-2 rounded-md px-0 text-left text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:justify-start lg:px-2.5"
+            aria-label="Выйти"
+            title="Выйти"
+          >
+            <LogOut className="size-4 shrink-0" />
+            <span className="hidden lg:inline">Выйти</span>
+          </button>
         </div>
       </nav>
     </aside>

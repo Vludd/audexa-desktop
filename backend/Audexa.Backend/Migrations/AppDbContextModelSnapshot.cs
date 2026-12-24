@@ -17,6 +17,37 @@ namespace Audexa.Backend.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.19");
 
+            modelBuilder.Entity("Audexa.Backend.Security.AppUser", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("DisplayName").IsRequired().HasMaxLength(120).HasColumnType("TEXT");
+                    b.Property<bool>("IsActive").HasColumnType("INTEGER");
+                    b.Property<DateTime?>("LastLoginAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("PasswordHash").IsRequired().HasMaxLength(128).HasColumnType("TEXT");
+                    b.Property<string>("PasswordSalt").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.Property<string>("Role").IsRequired().HasMaxLength(32).HasColumnType("TEXT");
+                    b.Property<string>("Username").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("Username").IsUnique();
+                    b.ToTable("AppUsers");
+                });
+
+            modelBuilder.Entity("Audexa.Backend.Security.AppUserSession", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<string>("ClientId").IsRequired().HasMaxLength(100).HasColumnType("TEXT");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("TEXT");
+                    b.Property<DateTime>("ExpiresAtUtc").HasColumnType("TEXT");
+                    b.Property<string>("TokenHash").IsRequired().HasMaxLength(64).HasColumnType("TEXT");
+                    b.Property<Guid>("UserId").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("ExpiresAtUtc");
+                    b.HasIndex("TokenHash").IsUnique();
+                    b.HasIndex("UserId");
+                    b.ToTable("AppUserSessions");
+                });
+
             modelBuilder.Entity("Audexa.Backend.Models.MediaHost", b =>
                 {
                     b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
@@ -607,6 +638,16 @@ namespace Audexa.Backend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                     b.Navigation("MediaHost");
+                });
+
+            modelBuilder.Entity("Audexa.Backend.Security.AppUserSession", b =>
+                {
+                    b.HasOne("Audexa.Backend.Security.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("User");
                 });
 
 #pragma warning restore 612, 618

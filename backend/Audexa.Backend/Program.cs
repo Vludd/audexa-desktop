@@ -34,6 +34,14 @@ var appDataPath = Environment.GetFolderPath(
 var audexaDataPath = Path.Combine(appDataPath, "Audexa");
 
 Directory.CreateDirectory(audexaDataPath);
+
+// Remove the obsolete shared-PIN configuration after migrating to user accounts.
+var legacySecurityPath = Path.Combine(audexaDataPath, "security.json");
+if (File.Exists(legacySecurityPath))
+{
+    File.Delete(legacySecurityPath);
+}
+
 var logDirectory = Path.Combine(audexaDataPath, "Logs");
 Directory.CreateDirectory(logDirectory);
 
@@ -47,9 +55,19 @@ builder.Services.AddSingleton(fileLoggerProvider);
 // Services
 
 builder.Services.AddControllers();
-builder.Services.AddSingleton<AppSecurityService>();
+builder.Services.AddScoped<AppIdentityService>();
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("auth-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
     options.AddPolicy("media-host-pair", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -130,58 +148,69 @@ if (app.Environment.IsDevelopment())
 app.UseRouting();
 app.UseCors("Frontend");
 
-// The Desktop UI and all administrative REST endpoints are loopback-only.
-// Only explicitly marked Media Agent endpoints may be reached over the LAN;
-// those endpoints must enforce their own pairing/device credentials.
+// User authentication and role authorization. Media Agent endpoints retain their
+// independent pairing credentials and are intentionally excluded.
 app.Use(async (context, next) =>
 {
+    var path = context.Request.Path;
     var endpoint = context.GetEndpoint();
-    var isSecurityPath = context.Request.Path.StartsWithSegments("/api/security");
-    if (endpoint is not null &&
-        endpoint.Metadata.GetMetadata<LanAccessibleAttribute>() is null &&
-        !isSecurityPath &&
-        !IsLoopback(context.Connection.RemoteIpAddress))
+    var isAgentEndpoint = endpoint?.Metadata.GetMetadata<LanAccessibleAttribute>() is not null;
+    var isAgentHub = path.StartsWithSegments("/hubs/media-hosts");
+    var isHealth = path.Equals("/api/health", StringComparison.OrdinalIgnoreCase);
+    var authPublic = path.Equals("/api/auth/status", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase) ||
+                     path.Equals("/api/auth/bootstrap", StringComparison.OrdinalIgnoreCase);
+
+    if (isHealth || isAgentEndpoint || isAgentHub || authPublic)
     {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        await context.Response.WriteAsJsonAsync(new
-        {
-            message = "This endpoint is available only to the local Audexa Desktop application."
-        });
+        await next();
         return;
     }
 
-    await next();
-});
-
-// Every local application API and the UI SignalR hub require an application
-// session. Health, PIN bootstrap and independently authenticated Media Agent
-// endpoints remain available without the application PIN.
-app.Use(async (context, next) =>
-{
-    var endpoint = context.GetEndpoint();
-    var path = context.Request.Path;
-    var isSecurityBootstrapEndpoint =
-        path.Equals("/api/security/status", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/api/security/setup", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/api/security/unlock", StringComparison.OrdinalIgnoreCase) ||
-        path.Equals("/api/security/session", StringComparison.OrdinalIgnoreCase);
-    var isHealthEndpoint = path.Equals("/api/health", StringComparison.OrdinalIgnoreCase);
-    var isAgentEndpoint = endpoint?.Metadata.GetMetadata<LanAccessibleAttribute>() is not null;
-    var isAgentHub = path.StartsWithSegments("/hubs/media-hosts");
-    if (!isSecurityBootstrapEndpoint && !isHealthEndpoint && !isAgentEndpoint && !isAgentHub)
+    var header = context.Request.Headers.Authorization.ToString();
+    var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        ? header[7..].Trim()
+        : (path.StartsWithSegments("/hubs") ? context.Request.Query["access_token"].ToString() : null);
+    var identity = context.RequestServices.GetRequiredService<AppIdentityService>();
+    var user = await identity.ValidateSessionAsync(token, context.RequestAborted);
+    if (user is null)
     {
-        var authorization = context.Request.Headers.Authorization.ToString();
-        var token = authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-            ? authorization[7..].Trim()
-            : (path.StartsWithSegments("/hubs") ? context.Request.Query["access_token"].ToString() : null);
-        var security = context.RequestServices.GetRequiredService<AppSecurityService>();
-        if (security.IsConfigured && !security.ValidateSession(token))
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            await context.Response.WriteAsJsonAsync(new { message = "Application is locked. Enter the PIN to continue." });
-            return;
-        }
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await context.Response.WriteAsJsonAsync(new { message = "Сессия истекла. Войдите в Audexa." });
+        return;
     }
+
+    context.Items["AudexaUser"] = user;
+    var isAdmin = user.Role == AppRoles.Administrator;
+    var isReadOnly = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
+    var isUserManagement = path.StartsWithSegments("/api/auth/users");
+    var adminOnly = isUserManagement ||
+        path.StartsWithSegments("/api/logs") ||
+        path.StartsWithSegments("/api/audio-settings") ||
+        path.StartsWithSegments("/api/settings") ||
+        path.StartsWithSegments("/api/media-hosts/pairings") ||
+        path.StartsWithSegments("/api/media-hosts/unpaired") ||
+        path.StartsWithSegments("/api/media-hosts") && (path.Value?.Contains("agent-credential", StringComparison.OrdinalIgnoreCase) == true) ||
+        path.StartsWithSegments("/api/video") && (path.Value?.Contains("agent-download", StringComparison.OrdinalIgnoreCase) == true) ||
+        path.StartsWithSegments("/api/audio-diagnostics") ||
+        path.StartsWithSegments("/api/updates");
+
+    var operatorWriteAllowed = path.StartsWithSegments("/api/playback") ||
+        path.StartsWithSegments("/api/schedules") ||
+        path.StartsWithSegments("/api/rooms") ||
+        path.StartsWithSegments("/api/scenarios");
+
+    var viewerDenied = !isReadOnly || path.StartsWithSegments("/api/logs") ||
+        path.StartsWithSegments("/api/audio-diagnostics");
+    var operatorDenied = adminOnly || (!isReadOnly && !operatorWriteAllowed);
+
+    if (!isAdmin && (user.Role == AppRoles.Viewer ? viewerDenied : operatorDenied))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { message = "Недостаточно прав для выполнения операции." });
+        return;
+    }
+
     await next();
 });
 
@@ -193,14 +222,3 @@ app.MapHub<MediaHostHub>("/hubs/media-hosts")
 app.MapHub<MediaHostsUiHub>("/hubs/media-hosts-ui");
 
 app.Run();
-
-static bool IsLoopback(IPAddress? address)
-{
-    if (address is null)
-        return false;
-
-    if (address.IsIPv4MappedToIPv6)
-        address = address.MapToIPv4();
-
-    return IPAddress.IsLoopback(address);
-}

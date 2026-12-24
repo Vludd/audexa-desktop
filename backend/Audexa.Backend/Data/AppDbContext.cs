@@ -1,4 +1,5 @@
 using Audexa.Backend.Models;
+using Audexa.Backend.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Audexa.Backend.Data;
@@ -36,9 +37,32 @@ public class AppDbContext : DbContext
     public DbSet<MediaHostPairing> MediaHostPairings => Set<MediaHostPairing>();
     public DbSet<MediaHostCredential> MediaHostCredentials => Set<MediaHostCredential>();
 
+    public DbSet<AppUser> AppUsers => Set<AppUser>();
+    public DbSet<AppUserSession> AppUserSessions => Set<AppUserSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<AppUser>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Username).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.DisplayName).IsRequired().HasMaxLength(120);
+            entity.Property(x => x.PasswordHash).IsRequired().HasMaxLength(128);
+            entity.Property(x => x.PasswordSalt).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.Role).IsRequired().HasMaxLength(32);
+            entity.HasIndex(x => x.Username).IsUnique();
+        });
+        modelBuilder.Entity<AppUserSession>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TokenHash).IsRequired().HasMaxLength(64);
+            entity.Property(x => x.ClientId).IsRequired().HasMaxLength(100);
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => x.ExpiresAtUtc);
+            entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<MediaHost>(entity =>
         {
