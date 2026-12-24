@@ -7,7 +7,7 @@ The Agent is distributed separately from the Audexa Desktop installer.
 ## Requirements
 
 - Windows x64.
-- .NET 8 runtime is included in the self-contained release package.
+- .NET 10 runtime is included in the self-contained release package.
 - The Agent must run in the interactive Windows user session; it is not designed to run as a Windows Service in Session 0.
 
 The Agent uses LibVLC. Its release is published as a folder-based self-contained application rather than a single-file executable so native libraries and plugins remain available beside the executable.

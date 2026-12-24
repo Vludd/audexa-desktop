@@ -4,7 +4,7 @@ The Backend is the local ASP.NET Core service used by Audexa Desktop and remote 
 
 ## Tech stack
 
-- .NET 8 / ASP.NET Core Web API
+- .NET 10 / ASP.NET Core Web API
 - Entity Framework Core 8
 - SQLite
 - SignalR
@@ -34,7 +34,7 @@ backend/
 ## Requirements
 
 - Windows for the full audio-device and desktop playback workflow.
-- .NET 8 SDK.
+- .NET 10 SDK.
 - EF Core CLI only when creating or managing migrations manually.
 
 Check the installed SDK:
