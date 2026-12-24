@@ -1,4 +1,4 @@
-﻿using Audexa.Backend.Data;
+using Audexa.Backend.Data;
 using Audexa.Backend.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
@@ -187,7 +187,8 @@ app.Use(async (context, next) =>
     var adminOnly = isUserManagement ||
         path.StartsWithSegments("/api/logs") ||
         path.StartsWithSegments("/api/audio-settings") ||
-        path.StartsWithSegments("/api/settings") ||
+        path.StartsWithSegments("/api/settings") &&
+            !(isReadOnly && path.Equals("/api/settings/audio", StringComparison.OrdinalIgnoreCase)) ||
         path.StartsWithSegments("/api/media-hosts/pairings") ||
         path.StartsWithSegments("/api/media-hosts/unpaired") ||
         path.StartsWithSegments("/api/media-hosts") && (path.Value?.Contains("agent-credential", StringComparison.OrdinalIgnoreCase) == true) ||

@@ -9,7 +9,6 @@ public sealed class AppIdentityController(AppIdentityService identity, IWebHostE
 {
     public sealed record RegisterRequest(string Username, string DisplayName, string Password);
     public sealed record LoginRequest(string Username, string Password, string ClientId);
-    public sealed record CreateUserRequest(string Username, string DisplayName, string Password, string Role);
     public sealed record UpdateUserRequest(string DisplayName, string Role, bool IsActive);
     public sealed record ChangePasswordRequest(string Password);
 
@@ -75,13 +74,6 @@ public sealed class AppIdentityController(AppIdentityService identity, IWebHostE
     [HttpGet("users")]
     public async Task<IActionResult> Users(CancellationToken ct) =>
         Ok((await identity.ListUsersAsync(ct)).Select(ToDto));
-
-    [HttpPost("users")]
-    public async Task<IActionResult> CreateUser(CreateUserRequest request, CancellationToken ct)
-    {
-        try { return Ok(ToDto(await identity.CreateUserAsync(request.Username, request.DisplayName, request.Password, request.Role, ct))); }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return BadRequest(new { message = ex.Message }); }
-    }
 
     [HttpPut("users/{id:guid}")]
     public async Task<IActionResult> UpdateUser(Guid id, UpdateUserRequest request, CancellationToken ct)

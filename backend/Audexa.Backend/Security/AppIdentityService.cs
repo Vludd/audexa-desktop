@@ -30,24 +30,12 @@ public sealed class AppIdentityService(AppDbContext db)
             throw new UnauthorizedAccessException("Неверный логин или пароль.");
         var normalized = username.Trim().ToUpperInvariant();
         var user = await db.AppUsers.SingleOrDefaultAsync(x => x.Username.ToUpper() == normalized, ct);
-        if (user is null || !user.IsActive || !VerifyPassword(user, password))
+        if (user is null || !user.IsActive || !VerifyPassword(user, password) ||
+            user.Role != AppRoles.Administrator)
             throw new UnauthorizedAccessException("Неверный логин или пароль.");
         user.LastLoginAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return (user, await CreateSessionAsync(user, clientId, ct));
-    }
-
-    public async Task<AppUser> CreateUserAsync(string username, string displayName, string password, string role, CancellationToken ct)
-    {
-        Validate(username, displayName, password);
-        if (!AppRoles.All.Contains(role)) throw new ArgumentException("Недопустимая роль.");
-        if (await db.AppUsers.AnyAsync(x => x.Username.ToUpper() == username.Trim().ToUpper(), ct))
-            throw new InvalidOperationException("Пользователь с таким логином уже существует.");
-        var user = new AppUser { Username = username.Trim(), DisplayName = displayName.Trim(), Role = role };
-        SetPassword(user, password);
-        db.AppUsers.Add(user);
-        await db.SaveChangesAsync(ct);
-        return user;
     }
 
     public async Task<List<AppUser>> ListUsersAsync(CancellationToken ct) =>
@@ -56,21 +44,27 @@ public sealed class AppIdentityService(AppDbContext db)
     public async Task UpdateUserAsync(Guid id, string displayName, string role, bool isActive, CancellationToken ct)
     {
         if (!AppRoles.All.Contains(role)) throw new ArgumentException("Недопустимая роль.");
+        if (string.IsNullOrWhiteSpace(displayName) || displayName.Trim().Length > 120)
+            throw new ArgumentException("Укажите отображаемое имя (до 120 символов).");
+
         var user = await db.AppUsers.FindAsync([id], ct) ?? throw new KeyNotFoundException("Пользователь не найден.");
         if (user.Role == AppRoles.Administrator && (role != AppRoles.Administrator || !isActive) &&
             await db.AppUsers.CountAsync(x => x.Role == AppRoles.Administrator && x.IsActive, ct) <= 1)
             throw new InvalidOperationException("Нельзя отключить или понизить последнего активного администратора.");
+
+        var accessChanged = user.Role != role || user.IsActive != isActive;
         user.DisplayName = displayName.Trim();
         user.Role = role;
         user.IsActive = isActive;
-        if (!isActive || role != AppRoles.Administrator)
+        if (accessChanged)
             await RevokeUserSessionsAsync(id, ct);
         await db.SaveChangesAsync(ct);
     }
 
     public async Task ChangePasswordAsync(Guid id, string password, CancellationToken ct)
     {
-        if (password.Length < 12 || password.Length > 128) throw new ArgumentException("Пароль должен содержать от 12 до 128 символов.");
+        if (string.IsNullOrEmpty(password) || password.Length < 12 || password.Length > 128)
+            throw new ArgumentException("Пароль должен содержать от 12 до 128 символов.");
         var user = await db.AppUsers.FindAsync([id], ct) ?? throw new KeyNotFoundException("Пользователь не найден.");
         SetPassword(user, password);
         await RevokeUserSessionsAsync(id, ct);
@@ -83,7 +77,7 @@ public sealed class AppIdentityService(AppDbContext db)
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         var session = await db.AppUserSessions.Include(x => x.User)
             .SingleOrDefaultAsync(x => x.TokenHash == hash && x.ExpiresAtUtc > DateTime.UtcNow, ct);
-        return session?.User is { IsActive: true } user ? user : null;
+        return session?.User is { IsActive: true, Role: AppRoles.Administrator } user ? user : null;
     }
 
     public async Task RevokeSessionAsync(string? token, CancellationToken ct)
