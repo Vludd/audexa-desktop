@@ -6,6 +6,11 @@ const API_BASE_URL =
 
 export { API_BASE_URL };
 
+export const AUTH_SESSION_EXPIRED_EVENT = "audexa:session-expired";
+
+const SESSION_TOKEN_KEY = "audexa.session.token";
+const SESSION_USER_KEY = "audexa.session.user";
+
 /**
  * An HTTP response proves that the backend is reachable, even when the
  * requested operation failed with a 4xx/5xx status.
@@ -107,7 +112,7 @@ export async function apiRequest<T>(
   const headers = new Headers(options?.headers);
   const sessionToken =
     typeof sessionStorage !== "undefined"
-      ? sessionStorage.getItem("audexa.session.token")
+      ? sessionStorage.getItem(SESSION_TOKEN_KEY)
       : null;
   if (sessionToken) headers.set("Authorization", `Bearer ${sessionToken}`);
 
@@ -202,6 +207,17 @@ export async function apiRequest<T>(
         durationMs,
       },
     );
+
+    if (
+      response.status === 401 &&
+      sessionToken &&
+      typeof window !== "undefined" &&
+      sessionStorage.getItem(SESSION_TOKEN_KEY) === sessionToken
+    ) {
+      sessionStorage.removeItem(SESSION_TOKEN_KEY);
+      sessionStorage.removeItem(SESSION_USER_KEY);
+      window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+    }
 
     throw new ApiHttpError(response.status, message, method, path);
   }

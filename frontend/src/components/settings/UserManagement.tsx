@@ -129,6 +129,8 @@ export default function UserManagement() {
     user: User,
     changes: Partial<Pick<User, "displayName" | "role" | "isActive">>,
   ) {
+    if (!user.isActive && changes.isActive !== true) return;
+
     setBusy(true);
     setMessage("");
     try {
@@ -141,6 +143,10 @@ export default function UserManagement() {
         }),
       });
       setEditingId(null);
+      if (changes.isActive === false) {
+        setPasswordUserId(null);
+        setNewPassword("");
+      }
       setMessage(t("userManagement.userUpdated"));
       setMessageType("success");
       await reload();
@@ -156,6 +162,8 @@ export default function UserManagement() {
     user: User,
   ) {
     event.preventDefault();
+    if (!user.isActive) return;
+
     setBusy(true);
     setMessage("");
     try {
@@ -256,10 +264,11 @@ export default function UserManagement() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    {editingId === user.id ? (
+                    {editingId === user.id && user.isActive ? (
                       <div className="flex flex-wrap gap-2">
                         <Input
                           autoFocus
+                          disabled={busy || !user.isActive}
                           value={editingName}
                           maxLength={120}
                           onChange={(event) =>
@@ -269,7 +278,9 @@ export default function UserManagement() {
                         />
                         <Button
                           size="sm"
-                          disabled={busy || !editingName.trim()}
+                          disabled={
+                            busy || !user.isActive || !editingName.trim()
+                          }
                           onClick={() =>
                             void updateUser(user, {
                               displayName: editingName.trim(),
@@ -282,6 +293,7 @@ export default function UserManagement() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          disabled={busy || !user.isActive}
                           onClick={() => setEditingId(null)}
                         >
                           <X className="size-3.5" /> {t("userManagement.cancel")}
@@ -296,6 +308,7 @@ export default function UserManagement() {
                           size="icon-sm"
                           variant="ghost"
                           aria-label={t("userManagement.editDisplayName")}
+                          disabled={busy || !user.isActive}
                           onClick={() => {
                             setEditingId(user.id);
                             setEditingName(user.displayName);
@@ -329,7 +342,7 @@ export default function UserManagement() {
                         username: user.username,
                       })}
                       value={user.role}
-                      disabled={busy}
+                      disabled={busy || !user.isActive}
                       onChange={(event) =>
                         void updateUser(user, { role: event.target.value })
                       }
@@ -349,9 +362,12 @@ export default function UserManagement() {
                     size="sm"
                     variant="outline"
                     disabled={busy}
-                    onClick={() =>
-                      void updateUser(user, { isActive: !user.isActive })
-                    }
+                    onClick={() => {
+                      setEditingId(null);
+                      setPasswordUserId(null);
+                      setNewPassword("");
+                      void updateUser(user, { isActive: !user.isActive });
+                    }}
                   >
                     {user.isActive
                       ? t("userManagement.disableAccess")
@@ -360,7 +376,7 @@ export default function UserManagement() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={busy}
+                    disabled={busy || !user.isActive}
                     onClick={() => {
                       setPasswordUserId(
                         passwordUserId === user.id ? null : user.id,
@@ -373,7 +389,7 @@ export default function UserManagement() {
                   </Button>
                 </div>
 
-                {passwordUserId === user.id && (
+                {passwordUserId === user.id && user.isActive && (
                   <form
                     onSubmit={(event) => void resetPassword(event, user)}
                     className="mt-3 flex flex-wrap items-end gap-2 rounded-md bg-muted/40 p-3"

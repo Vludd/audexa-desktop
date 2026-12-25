@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { ShieldCheck, LogIn } from "lucide-react";
-import { API_BASE_URL } from "@/api/client";
+import { API_BASE_URL, AUTH_SESSION_EXPIRED_EVENT } from "@/api/client";
 import { t } from "@/i18n";
 
 const TOKEN_KEY = "audexa.session.token";
@@ -77,6 +77,16 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [isDesktop, isLocalDevelopment]);
+
+  useEffect(() => {
+    const handleSessionExpired = () => setUser(null);
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () =>
+      window.removeEventListener(
+        AUTH_SESSION_EXPIRED_EVENT,
+        handleSessionExpired,
+      );
+  }, []);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
