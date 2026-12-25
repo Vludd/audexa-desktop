@@ -207,7 +207,8 @@ export default function DashboardPlayback({
                   <div className="font-bold">
                     {String(playback.currentStep).padStart(2, "0")} —{" "}
                     {current.apiOperationId
-                      ? "API-запрос"
+                      ? (current.apiOperationName ??
+                        t("dashboard.playback.apiRequest"))
                       : (current.roomName ??
                         room?.name ??
                         current.videoFileName ??
@@ -216,37 +217,41 @@ export default function DashboardPlayback({
                   </div>
                   <div className="truncate text-xs text-muted-foreground">
                     {current.apiOperationId
-                      ? "Выполнение API-операции"
+                      ? (current.apiPathTemplate ??
+                        t("dashboard.playback.apiPathUnavailable"))
                       : (current.videoFileName ?? current.audioFileName ?? "—")}
                   </div>
                 </div>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {current.apiOperationId
-                    ? "HTTP API"
+                    ? t("dashboard.playback.apiSystem")
                     : current.videoFileId
                       ? `${current.displayKey ?? t("dashboard.display")} · ${current.videoAudioMode ?? t("dashboard.muted")}`
                       : `OUT ${current.outputId?.split(":").pop() ?? "—"}`}
                 </span>
               </div>
 
-              <div className="mt-3">
-                <Progress
-                  value={
-                    current.durationSeconds > 0
-                      ? Math.min(
-                          100,
-                          (current.positionSeconds / current.durationSeconds) *
+              {!current.apiOperationId && (
+                <div className="mt-3">
+                  <Progress
+                    value={
+                      current.durationSeconds > 0
+                        ? Math.min(
                             100,
-                        )
-                      : 0
-                  }
-                  className="h-2"
-                />
-                <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted-foreground">
-                  <span>{formatTime(current.positionSeconds)}</span>
-                  <span>{formatTime(current.durationSeconds)}</span>
+                            (current.positionSeconds /
+                              current.durationSeconds) *
+                              100,
+                          )
+                        : 0
+                    }
+                    className="h-2"
+                  />
+                  <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted-foreground">
+                    <span>{formatTime(current.positionSeconds)}</span>
+                    <span>{formatTime(current.durationSeconds)}</span>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {(current.status === "delaying" ||
                 current.delayRemainingSeconds > 0) && (
@@ -339,13 +344,20 @@ export default function DashboardPlayback({
                 </div>
                 <div className="mt-1 font-semibold">
                   {String(next.step).padStart(2, "0")} —{" "}
-                  {next.roomName ??
-                    next.videoFileName ??
-                    next.audioFileName ??
-                    "—"}
+                  {next.apiOperationId
+                    ? (next.apiOperationName ??
+                      t("dashboard.playback.apiRequest"))
+                    : (next.roomName ??
+                      next.videoFileName ??
+                      next.audioFileName ??
+                      "—")}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {next.videoFileName ?? next.audioFileName ?? "—"} ·{" "}
+                  {next.apiOperationId
+                    ? (next.apiPathTemplate ??
+                      t("dashboard.playback.apiPathUnavailable"))
+                    : (next.videoFileName ?? next.audioFileName ?? "—")}{" "}
+                  ·{" "}
                   {t("dashboard.playback.nextDelay", {
                     seconds: next.delayMs / 1000,
                   })}
@@ -368,9 +380,17 @@ export default function DashboardPlayback({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium">
-                        {step.roomName ?? step.videoFileName ?? "—"} ·{" "}
-                        {step.videoFileName ?? step.audioFileName ?? "—"}
+                        {step.apiOperationId
+                          ? (step.apiOperationName ??
+                            t("dashboard.playback.apiRequest"))
+                          : `${step.roomName ?? step.videoFileName ?? "—"} · ${step.videoFileName ?? step.audioFileName ?? "—"}`}
                       </div>
+                      {step.apiOperationId && (
+                        <div className="truncate text-muted-foreground">
+                          {step.apiPathTemplate ??
+                            t("dashboard.playback.apiPathUnavailable")}
+                        </div>
+                      )}
                       {step.delayMs > 0 && (
                         <div className="text-muted-foreground">
                           {t("dashboard.playback.stepDelay", {

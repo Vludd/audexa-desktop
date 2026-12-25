@@ -303,7 +303,9 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             step.MediaHostId,
             step.DisplayKey,
             step.VideoAudioMode ?? (step.VideoFileId.HasValue ? "Muted" : null),
-            step.ApiOperationId)).ToList();
+            step.ApiOperationId,
+            step.ApiOperation?.Name,
+            step.ApiOperation?.PathTemplate)).ToList();
 
         var session = new PlaybackSession(sessionId, cts, new PlaybackStateDto(
             "starting", scenario.Id, scenario.Name, 0, steps.Count > 0 ? 1 : null,

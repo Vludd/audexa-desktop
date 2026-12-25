@@ -112,9 +112,17 @@ export default function DashboardPlaybackSessions({
               {current ? (
                 <div className="mt-3 min-w-0">
                   <div className="truncate text-sm">
-                    {current.roomName ?? current.videoFileName ?? "—"} ·{" "}
-                    {current.videoFileName ?? current.audioFileName ?? "—"}
+                    {current.apiOperationId
+                      ? (current.apiOperationName ??
+                        t("dashboard.playback.apiRequest"))
+                      : `${current.roomName ?? current.videoFileName ?? "—"} · ${current.videoFileName ?? current.audioFileName ?? "—"}`}
                   </div>
+                  {current.apiOperationId && (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {current.apiPathTemplate ??
+                        t("dashboard.playback.apiPathUnavailable")}
+                    </p>
+                  )}
                   {current.status === "delaying" ||
                   current.delayRemainingSeconds > 0 ? (
                     <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
@@ -126,7 +134,7 @@ export default function DashboardPlaybackSessions({
                     <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
                       {t("dashboard.playback.waitingForRoom")}
                     </p>
-                  ) : (
+                  ) : !current.apiOperationId ? (
                     <>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                         <div
@@ -139,7 +147,7 @@ export default function DashboardPlaybackSessions({
                         <span>{formatTime(current.durationSeconds)}</span>
                       </div>
                     </>
-                  )}
+                  ) : null}
                 </div>
               ) : (
                 <p className="mt-3 text-xs text-muted-foreground">
@@ -161,9 +169,17 @@ export default function DashboardPlaybackSessions({
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate">
-                          {step.roomName ?? step.videoFileName ?? "—"} ·{" "}
-                          {step.videoFileName ?? step.audioFileName ?? "—"}
+                          {step.apiOperationId
+                            ? (step.apiOperationName ??
+                              t("dashboard.playback.apiRequest"))
+                            : `${step.roomName ?? step.videoFileName ?? "—"} · ${step.videoFileName ?? step.audioFileName ?? "—"}`}
                         </div>
+                        {step.apiOperationId && (
+                          <div className="truncate text-muted-foreground">
+                            {step.apiPathTemplate ??
+                              t("dashboard.playback.apiPathUnavailable")}
+                          </div>
+                        )}
                         {step.delayMs > 0 && (
                           <div className="text-muted-foreground">
                             {t("dashboard.playback.stepDelay", {
