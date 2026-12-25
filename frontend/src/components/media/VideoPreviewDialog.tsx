@@ -1,51 +1,51 @@
-import { useState } from "react"
-import { AlertCircle, Film } from "lucide-react"
+import { useState } from "react";
+import { AlertCircle, Film } from "lucide-react";
 
-import type { VideoFile } from "@/api/video"
-import { videoApi } from "@/api/video"
+import type { VideoFile } from "@/api/video";
+import { videoApi } from "@/api/video";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { t } from "@/i18n"
+} from "@/components/ui/dialog";
+import { t } from "@/i18n";
 
 interface Props {
-  video: VideoFile | null
-  onOpenChange: (open: boolean) => void
+  video: VideoFile | null;
+  onOpenChange: (open: boolean) => void;
 }
 
 function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`
-  return `${(bytes / 1024 ** 3).toFixed(2)} GB`
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
 function formatDuration(durationMs: number | null) {
-  if (durationMs === null || !Number.isFinite(durationMs)) return "—"
+  if (durationMs === null || !Number.isFinite(durationMs)) return "—";
 
-  const totalSeconds = Math.floor(durationMs / 1000)
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
+  const totalSeconds = Math.floor(durationMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
 
   return hours > 0
     ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
-    : `${minutes}:${String(seconds).padStart(2, "0")}`
+    : `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
 export default function VideoPreviewDialog({ video, onOpenChange }: Props) {
-  const [playbackError, setPlaybackError] = useState(false)
+  const [playbackError, setPlaybackError] = useState(false);
 
   return (
     <Dialog
       open={video !== null}
       onOpenChange={(open) => {
-        if (!open) setPlaybackError(false)
-        onOpenChange(open)
+        if (!open) setPlaybackError(false);
+        onOpenChange(open);
       }}
     >
       <DialogContent
@@ -93,7 +93,9 @@ export default function VideoPreviewDialog({ video, onOpenChange }: Props) {
             <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 border-t bg-card px-5 py-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-2">
                 <Film className="size-4" />
-                <span className="font-medium text-foreground">{video.format}</span>
+                <span className="font-medium text-foreground">
+                  {video.format}
+                </span>
               </span>
               <span>
                 <span className="mr-1 text-muted-foreground/70">
@@ -120,5 +122,5 @@ export default function VideoPreviewDialog({ video, onOpenChange }: Props) {
         )}
       </DialogContent>
     </Dialog>
-  )
+  );
 }

@@ -1,19 +1,19 @@
-import { Button } from "@/components/ui/button"
-import { cn } from "cn"
-import { t, type TranslationKey } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import { cn } from "cn";
+import { t, type TranslationKey } from "@/i18n";
 
-export type RoomFilter = "all" | "playing" | "waiting" | "stopped" | "error"
+export type RoomFilter = "all" | "playing" | "waiting" | "stopped" | "error";
 
 interface Props {
-  value: RoomFilter
-  counts: Record<RoomFilter, number>
-  onChange: (value: RoomFilter) => void
+  value: RoomFilter;
+  counts: Record<RoomFilter, number>;
+  onChange: (value: RoomFilter) => void;
 }
 
 const filters: {
-  value: RoomFilter
-  labelKey: TranslationKey
-  dotClass: string
+  value: RoomFilter;
+  labelKey: TranslationKey;
+  dotClass: string;
 }[] = [
   {
     value: "all",
@@ -40,17 +40,13 @@ const filters: {
     labelKey: "rooms.filters.error",
     dotClass: "bg-destructive",
   },
-]
+];
 
-export default function RoomFilters({
-  value,
-  counts,
-  onChange,
-}: Props) {
+export default function RoomFilters({ value, counts, onChange }: Props) {
   return (
     <div className="mb-3 flex flex-wrap gap-1.5">
       {filters.map((filter) => {
-        const active = value === filter.value
+        const active = value === filter.value;
 
         return (
           <Button
@@ -86,11 +82,10 @@ export default function RoomFilters({
                 )}
               />
             )}
-
             {t(filter.labelKey)} ({counts[filter.value]})
           </Button>
-        )
+        );
       })}
     </div>
-  )
+  );
 }

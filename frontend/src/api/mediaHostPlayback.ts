@@ -1,16 +1,16 @@
-import { apiRequest } from "@/api/client"
+import { apiRequest } from "@/api/client";
 
 export interface PlaybackState {
-  hostId: string
-  displayKey: string
-  state: string
-  media: string | null
-  positionMs: number
-  durationMs: number
-  volume: number
-  isMuted: boolean
-  error: string | null
-  updatedAtUtc: string
+  hostId: string;
+  displayKey: string;
+  state: string;
+  media: string | null;
+  positionMs: number;
+  durationMs: number;
+  volume: number;
+  isMuted: boolean;
+  error: string | null;
+  updatedAtUtc: string;
 }
 
 export type PlaybackAction =
@@ -21,23 +21,23 @@ export type PlaybackAction =
   | "close"
   | "seek"
   | "volume"
-  | "mute"
+  | "mute";
 
 export interface PlaybackCommandPayload {
-  action: PlaybackAction
-  displayKey: string
-  videoFileId?: string
-  positionMs?: number
-  volume?: number
-  muted?: boolean
+  action: PlaybackAction;
+  displayKey: string;
+  videoFileId?: string;
+  positionMs?: number;
+  volume?: number;
+  muted?: boolean;
 }
 
 export interface PlaybackCommandUpdate {
-  commandId: string
-  hostId: string
-  displayKey: string
-  status: string
-  error: string | null
+  commandId: string;
+  hostId: string;
+  displayKey: string;
+  status: string;
+  error: string | null;
 }
 
 export const mediaHostPlaybackApi = {
@@ -49,4 +49,4 @@ export const mediaHostPlaybackApi = {
         body: JSON.stringify(payload),
       },
     ),
-}
+};

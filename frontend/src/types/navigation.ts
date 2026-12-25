@@ -7,4 +7,4 @@ export type Page =
   | "mediahosts"
   | "integrations"
   | "settings"
-  | "logs"
+  | "logs";

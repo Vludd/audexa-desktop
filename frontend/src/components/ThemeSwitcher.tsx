@@ -1,11 +1,11 @@
-import { Monitor, Moon, Sun } from "lucide-react"
+import { Monitor, Moon, Sun } from "lucide-react";
 
-import { cn } from "@/lib/utils"
-import { useTheme } from "@/components/ThemeContext"
-import { t } from "@/i18n"
+import { cn } from "@/lib/utils";
+import { useTheme } from "@/components/ThemeContext";
+import { t } from "@/i18n";
 
 export default function ThemeSwitcher() {
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme();
   return (
     <div
       className="flex shrink-0 items-center rounded-md border bg-background p-0.5"
@@ -60,5 +60,5 @@ export default function ThemeSwitcher() {
         <Monitor className="size-3.5" />
       </button>
     </div>
-  )
+  );
 }

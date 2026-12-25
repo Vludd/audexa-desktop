@@ -1,41 +1,41 @@
-import { useCallback, useState } from "react"
+import { useCallback, useState } from "react";
 
 export interface ConfirmOptions {
-  title: string
-  description?: string
-  confirmLabel?: string
-  cancelLabel?: string
-  variant?: "default" | "destructive"
-  onConfirm: () => void | Promise<void>
+  title: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: "default" | "destructive";
+  onConfirm: () => void | Promise<void>;
 }
 
 export function useConfirm() {
-  const [options, setOptions] = useState<ConfirmOptions | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [options, setOptions] = useState<ConfirmOptions | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const confirm = useCallback((nextOptions: ConfirmOptions) => {
-    setOptions(nextOptions)
-  }, [])
+    setOptions(nextOptions);
+  }, []);
 
   const close = useCallback(() => {
     if (!loading) {
-      setOptions(null)
+      setOptions(null);
     }
-  }, [loading])
+  }, [loading]);
 
   const handleConfirm = useCallback(async () => {
     if (!options) {
-      return
+      return;
     }
 
     try {
-      setLoading(true)
-      await options.onConfirm()
-      setOptions(null)
+      setLoading(true);
+      await options.onConfirm();
+      setOptions(null);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }, [options])
+  }, [options]);
 
   return {
     confirm,
@@ -44,5 +44,5 @@ export function useConfirm() {
     loading,
     options,
     open: options !== null,
-  }
+  };
 }

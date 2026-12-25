@@ -1,28 +1,24 @@
-import { useEffect, useState } from "react"
-import type { BackendConnectionState } from "@/api/client"
+import { useEffect, useState } from "react";
+import type { BackendConnectionState } from "@/api/client";
 
-import type { Room, RoomOperation } from "@/types"
-import { toast } from "@/lib/toast"
+import type { Room, RoomOperation } from "@/types";
+import { toast } from "@/lib/toast";
 
-import Header from "@/components/Header"
-import { t } from "@/i18n"
+import Header from "@/components/Header";
+import { t } from "@/i18n";
 
-import RoomDialog, {
-  type RoomFormData,
-} from "@/components/rooms/RoomDialog"
+import RoomDialog, { type RoomFormData } from "@/components/rooms/RoomDialog";
 
-import RoomCard from "@/components/rooms/RoomCard"
+import RoomCard from "@/components/rooms/RoomCard";
 
-import RoomFilters, {
-  type RoomFilter,
-} from "@/components/rooms/RoomFilters"
+import RoomFilters, { type RoomFilter } from "@/components/rooms/RoomFilters";
 
-import RoomTable from "@/components/rooms/RoomTable"
+import RoomTable from "@/components/rooms/RoomTable";
 
-import RoomToolbar from "@/components/rooms/RoomToolbar"
+import RoomToolbar from "@/components/rooms/RoomToolbar";
 
-import { Card, CardContent } from "@/components/ui/card"
-import ConfirmDialog from "@/components/ui/confirm-dialog"
+import { Card, CardContent } from "@/components/ui/card";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import {
   Table,
   TableBody,
@@ -30,58 +26,45 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 
-import { useConfirm } from "@/hooks/useConfirm"
-import BackendStatusBanner from "@/components/BackendStatusBanner"
+import { useConfirm } from "@/hooks/useConfirm";
+import BackendStatusBanner from "@/components/BackendStatusBanner";
 
 interface Props {
-  rooms: Room[]
-  operations: Record<
-    string,
-    RoomOperation
-  >
+  rooms: Room[];
+  operations: Record<string, RoomOperation>;
 
-  onPlay: (id: string) => void
-  onStop: (id: string) => void
-  onPause: (id: string) => void
+  onPlay: (id: string) => void;
+  onStop: (id: string) => void;
+  onPause: (id: string) => void;
 
-  onVolumePreview: (
-    id: string,
-    volume: number,
-  ) => void
+  onVolumePreview: (id: string, volume: number) => void;
 
   onVolumeCommit: (
     id: string,
     volume: number,
     previousVolume: number,
-  ) => void | Promise<void>
+  ) => void | Promise<void>;
 
-  onAddRoom: (data: {
-    name: string
-    volume: number
-  }) => void | Promise<void>
+  onAddRoom: (data: { name: string; volume: number }) => void | Promise<void>;
 
   onUpdateRoom: (
     id: string,
     data: {
-      name: string
-      volume: number
+      name: string;
+      volume: number;
     },
-  ) => void | Promise<void>
+  ) => void | Promise<void>;
 
-  onDeleteRoom: (
-    id: string,
-  ) => void | Promise<void>
+  onDeleteRoom: (id: string) => void | Promise<void>;
 
-  onDuplicateRoom: (
-    id: string,
-  ) => void | Promise<void>
+  onDuplicateRoom: (id: string) => void | Promise<void>;
 
-  isLoading: boolean
-  connectionState: BackendConnectionState
-  error: Error | null
-  onRetry: () => void
+  isLoading: boolean;
+  connectionState: BackendConnectionState;
+  error: Error | null;
+  onRetry: () => void;
 }
 
 export default function Rooms({
@@ -105,448 +88,293 @@ export default function Rooms({
   error,
   onRetry,
 }: Props) {
-  const [query, setQuery] =
-    useState("")
+  const [query, setQuery] = useState("");
 
-  const [filter, setFilter] =
-    useState<RoomFilter>("all")
+  const [filter, setFilter] = useState<RoomFilter>("all");
 
-  const [viewGrid, setViewGrid] =
-    useState(true)
+  const [viewGrid, setViewGrid] = useState(true);
 
-  const [dialogOpen, setDialogOpen] =
-    useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false);
 
-  const [editingRoom, setEditingRoom] =
-    useState<Room | null>(null)
+  const [editingRoom, setEditingRoom] = useState<Room | null>(null);
 
-  const confirmation = useConfirm()
-  const backendUnavailable = connectionState !== "online"
-  const controlsBlocked = isLoading || error !== null || backendUnavailable
+  const confirmation = useConfirm();
+  const backendUnavailable = connectionState !== "online";
+  const controlsBlocked = isLoading || error !== null || backendUnavailable;
 
-  const { close: closeConfirmation } = confirmation
+  const { close: closeConfirmation } = confirmation;
 
   useEffect(() => {
     if (backendUnavailable) {
-      closeConfirmation()
+      closeConfirmation();
     }
-  }, [backendUnavailable, closeConfirmation])
+  }, [backendUnavailable, closeConfirmation]);
 
-  const counts: Record<
-    RoomFilter,
-    number
-  > = {
+  const counts: Record<RoomFilter, number> = {
     all: rooms.length,
 
-    playing: rooms.filter(
-      (room) =>
-        room.status === "playing",
-    ).length,
+    playing: rooms.filter((room) => room.status === "playing").length,
 
-    waiting: rooms.filter(
-      (room) =>
-        room.status === "waiting",
-    ).length,
+    waiting: rooms.filter((room) => room.status === "waiting").length,
 
-    stopped: rooms.filter(
-      (room) =>
-        room.status === "stopped",
-    ).length,
+    stopped: rooms.filter((room) => room.status === "stopped").length,
 
-    error: rooms.filter(
-      (room) =>
-        room.status === "error",
-    ).length,
-  }
+    error: rooms.filter((room) => room.status === "error").length,
+  };
 
-  const displayRooms = rooms.map(
-    (room, index) => ({
-      room,
-      displayNumber: index + 1,
-    }),
-  )
+  const displayRooms = rooms.map((room, index) => ({
+    room,
+    displayNumber: index + 1,
+  }));
 
-  const normalizedQuery =
-    query.trim().toLowerCase()
+  const normalizedQuery = query.trim().toLowerCase();
 
-  const filtered =
-    displayRooms.filter(
-      ({ room }) => {
-        const matchFilter =
-          filter === "all" ||
-          room.status === filter
+  const filtered = displayRooms.filter(({ room }) => {
+    const matchFilter = filter === "all" || room.status === filter;
 
-        const matchQuery =
-          !normalizedQuery ||
-          room.name
-            .toLowerCase()
-            .includes(
-              normalizedQuery,
-            )
+    const matchQuery =
+      !normalizedQuery || room.name.toLowerCase().includes(normalizedQuery);
 
-        return (
-          matchFilter &&
-          matchQuery
-        )
-      },
-    )
+    return matchFilter && matchQuery;
+  });
 
-  const openCreateDialog =
-    () => {
-      setEditingRoom(null)
-      setDialogOpen(true)
-    }
+  const openCreateDialog = () => {
+    setEditingRoom(null);
+    setDialogOpen(true);
+  };
 
-  const openEditDialog = (
-    room: Room,
-  ) => {
-    setEditingRoom(room)
-    setDialogOpen(true)
-  }
+  const openEditDialog = (room: Room) => {
+    setEditingRoom(room);
+    setDialogOpen(true);
+  };
 
-  const handleDialogChange = (
-    open: boolean,
-  ) => {
-    setDialogOpen(open)
+  const handleDialogChange = (open: boolean) => {
+    setDialogOpen(open);
 
     if (!open) {
-      setEditingRoom(null)
+      setEditingRoom(null);
     }
-  }
+  };
 
-  const handleSave = async (
-    data: RoomFormData,
-  ) => {
+  const handleSave = async (data: RoomFormData) => {
     if (editingRoom) {
-      await onUpdateRoom(
-        editingRoom.id,
-        data,
-      )
+      await onUpdateRoom(editingRoom.id, data);
 
-      toast.success(
-        t(
-          "rooms.notifications.saved",
-        ),
-        {
-          description: t(
-            "rooms.notifications.savedDescription",
-            {
-              name: data.name,
-            },
-          ),
-        },
-      )
+      toast.success(t("rooms.notifications.saved"), {
+        description: t("rooms.notifications.savedDescription", {
+          name: data.name,
+        }),
+      });
     } else {
-      await onAddRoom(data)
+      await onAddRoom(data);
 
-      toast.success(
-        t(
-          "rooms.notifications.created",
-        ),
-        {
-          description: t(
-            "rooms.notifications.createdDescription",
-            {
-              name: data.name,
-            },
-          ),
-        },
-      )
+      toast.success(t("rooms.notifications.created"), {
+        description: t("rooms.notifications.createdDescription", {
+          name: data.name,
+        }),
+      });
     }
 
-    setDialogOpen(false)
-    setEditingRoom(null)
-  }
+    setDialogOpen(false);
+    setEditingRoom(null);
+  };
 
-  const handleDelete = (
-    room: Room,
-  ) => {
+  const handleDelete = (room: Room) => {
     confirmation.confirm({
-      title: t(
-        "rooms.confirmDelete.title",
-      ),
+      title: t("rooms.confirmDelete.title"),
 
-      description: t(
-        "rooms.confirmDelete.description",
-        {
-          name: room.name,
-        },
-      ),
+      description: t("rooms.confirmDelete.description", {
+        name: room.name,
+      }),
 
-      confirmLabel:
-        t("common.delete"),
+      confirmLabel: t("common.delete"),
 
-      cancelLabel:
-        t("common.cancel"),
+      cancelLabel: t("common.cancel"),
 
       variant: "destructive",
 
       onConfirm: async () => {
         try {
-          await onDeleteRoom(room.id)
+          await onDeleteRoom(room.id);
 
-          toast.success(
-            t("rooms.notifications.deleted"),
-            {
-              description: t("rooms.notifications.deletedDescription", {
-                name: room.name,
-              }),
-            },
-          )
+          toast.success(t("rooms.notifications.deleted"), {
+            description: t("rooms.notifications.deletedDescription", {
+              name: room.name,
+            }),
+          });
         } catch (error) {
-          const message = error instanceof Error ? error.message : ""
-          const isUsedByScenario = message.toLowerCase().includes("used by one or more scenarios")
-            || message.toLowerCase().includes("used by scenario")
-            || message.includes("SCENARIO_IN_USE")
+          const message = error instanceof Error ? error.message : "";
+          const isUsedByScenario =
+            message.toLowerCase().includes("used by one or more scenarios") ||
+            message.toLowerCase().includes("used by scenario") ||
+            message.includes("SCENARIO_IN_USE");
 
           toast.error(t("rooms.notifications.deleteFailed"), {
             description: isUsedByScenario
               ? t("rooms.notifications.deleteUsedByScenario")
               : message || t("common.unknownError"),
-          })
+          });
         }
       },
-    })
-  }
+    });
+  };
 
-  const handleDuplicate = async (
-    room: Room,
-  ) => {
+  const handleDuplicate = async (room: Room) => {
     try {
-      await onDuplicateRoom(
-        room.id,
-      )
+      await onDuplicateRoom(room.id);
 
-      toast.success(
-        t(
-          "rooms.notifications.duplicated",
-        ),
-        {
-          description: t(
-            "rooms.notifications.duplicatedDescription",
-            {
-              name: room.name,
-            },
-          ),
-        },
-      )
+      toast.success(t("rooms.notifications.duplicated"), {
+        description: t("rooms.notifications.duplicatedDescription", {
+          name: room.name,
+        }),
+      });
     } catch (error) {
-      toast.error(
-        t("rooms.duplicateFailed"),
-        {
-          description:
-            error instanceof Error
-              ? error.message
-              : t("common.unknownError"),
-        },
-      )
+      toast.error(t("rooms.duplicateFailed"), {
+        description:
+          error instanceof Error ? error.message : t("common.unknownError"),
+      });
     }
-  }
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Header
-        title={t(
-          "pages.rooms.title",
-        )}
-        subtitle={t(
-          "pages.rooms.subtitle",
-        )}
+        title={t("pages.rooms.title")}
+        subtitle={t("pages.rooms.subtitle")}
       />
 
       <BackendStatusBanner
         connectionState={connectionState}
-        onRetry={() => { void onRetry() }}
+        onRetry={() => {
+          void onRetry();
+        }}
       />
 
       <main className="min-h-0 flex-1 overflow-auto p-4">
-        <div inert={backendUnavailable || isLoading} aria-disabled={controlsBlocked || undefined}>
-        <RoomToolbar
-          query={query}
-          viewGrid={viewGrid}
-          onQueryChange={
-            setQuery
-          }
-          onViewChange={
-            setViewGrid
-          }
-          onAddRoom={
-            openCreateDialog
-          }
-          disabled={controlsBlocked}
-        />
+        <div
+          inert={backendUnavailable || isLoading}
+          aria-disabled={controlsBlocked || undefined}
+        >
+          <RoomToolbar
+            query={query}
+            viewGrid={viewGrid}
+            onQueryChange={setQuery}
+            onViewChange={setViewGrid}
+            onAddRoom={openCreateDialog}
+            disabled={controlsBlocked}
+          />
 
-        <RoomFilters
-          value={filter}
-          counts={counts}
-          onChange={setFilter}
-        />
+          <RoomFilters value={filter} counts={counts} onChange={setFilter} />
 
-        {isLoading ? (
-          viewGrid ? <RoomCardSkeleton /> : <RoomTableSkeleton />
-        ) : error ? (
-          <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-destructive/40 text-center">
-            <div>
-              <p className="font-medium">
-                {t("rooms.loadFailed")}
-              </p>
+          {isLoading ? (
+            viewGrid ? (
+              <RoomCardSkeleton />
+            ) : (
+              <RoomTableSkeleton />
+            )
+          ) : error ? (
+            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-destructive/40 text-center">
+              <div>
+                <p className="font-medium">{t("rooms.loadFailed")}</p>
 
-              <p className="mt-1 max-w-md text-sm text-muted-foreground">
-                {error.message}
-              </p>
-            </div>
+                <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                  {error.message}
+                </p>
+              </div>
 
-            <button
-              type="button"
-              className="rounded-md border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
-              onClick={onRetry}
-            >
-              {t("common.retry")}
-            </button>
-          </div>
-        ) : filtered.length ===
-          0 ? (
-          <div className="flex min-h-48 flex-col items-center justify-center rounded-lg border border-dashed text-center">
-            <p className="font-medium">
-              {rooms.length ===
-              0
-                ? t("rooms.emptyTitle")
-                : t("rooms.noResultsTitle")}
-            </p>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              {rooms.length ===
-              0
-                ? t("rooms.emptyDescription")
-                : t("rooms.noResultsDescription")}
-            </p>
-
-            {rooms.length ===
-              0 && (
               <button
                 type="button"
-                className="mt-4 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                onClick={
-                  openCreateDialog
-                }
+                className="rounded-md border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted"
+                onClick={onRetry}
               >
-                {t("rooms.create")}
+                {t("common.retry")}
               </button>
-            )}
-          </div>
-        ) : viewGrid ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
-            {filtered.map(
-              ({
-                room,
-                displayNumber,
-              }) => (
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex min-h-48 flex-col items-center justify-center rounded-lg border border-dashed text-center">
+              <p className="font-medium">
+                {rooms.length === 0
+                  ? t("rooms.emptyTitle")
+                  : t("rooms.noResultsTitle")}
+              </p>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                {rooms.length === 0
+                  ? t("rooms.emptyDescription")
+                  : t("rooms.noResultsDescription")}
+              </p>
+
+              {rooms.length === 0 && (
+                <button
+                  type="button"
+                  className="mt-4 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  onClick={openCreateDialog}
+                >
+                  {t("rooms.create")}
+                </button>
+              )}
+            </div>
+          ) : viewGrid ? (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+              {filtered.map(({ room, displayNumber }) => (
                 <RoomCard
                   key={room.id}
                   room={room}
-                  displayNumber={
-                    displayNumber
-                  }
-                  operation={
-                    operations[
-                      room.id
-                    ]
-                  }
+                  displayNumber={displayNumber}
+                  operation={operations[room.id]}
                   onPlay={onPlay}
                   onStop={onStop}
                   onPause={onPause}
-                  onVolumePreview={
-                    onVolumePreview
-                  }
-                  onVolumeCommit={
-                    onVolumeCommit
-                  }
-                  onEdit={() =>
-                    openEditDialog(
-                      room,
-                    )
-                  }
-                  onDuplicate={() =>
-                    void handleDuplicate(
-                      room,
-                    )
-                  }
-                  onDelete={() =>
-                    handleDelete(
-                      room,
-                    )
-                  }
+                  onVolumePreview={onVolumePreview}
+                  onVolumeCommit={onVolumeCommit}
+                  onEdit={() => openEditDialog(room)}
+                  onDuplicate={() => void handleDuplicate(room)}
+                  onDelete={() => handleDelete(room)}
                 />
-              ),
-            )}
-          </div>
-        ) : (
-          <RoomTable
-            rooms={filtered}
-            operations={operations}
-            onPlay={onPlay}
-            onStop={onStop}
-            onPause={onPause}
-            onEdit={openEditDialog}
-            onDuplicate={(room) => void handleDuplicate(room)}
-            onDelete={handleDelete}
-            onVolumePreview={onVolumePreview}
-            onVolumeCommit={onVolumeCommit}
-          />
-        )}
+              ))}
+            </div>
+          ) : (
+            <RoomTable
+              rooms={filtered}
+              operations={operations}
+              onPlay={onPlay}
+              onStop={onStop}
+              onPause={onPause}
+              onEdit={openEditDialog}
+              onDuplicate={(room) => void handleDuplicate(room)}
+              onDelete={handleDelete}
+              onVolumePreview={onVolumePreview}
+              onVolumeCommit={onVolumeCommit}
+            />
+          )}
         </div>
       </main>
 
       <RoomDialog
-        key={
-          `${editingRoom?.id ?? "new"}-${dialogOpen}`
-        }
+        key={`${editingRoom?.id ?? "new"}-${dialogOpen}`}
         open={dialogOpen && !backendUnavailable}
         room={editingRoom}
-        onOpenChange={
-          handleDialogChange
-        }
+        onOpenChange={handleDialogChange}
         onSave={handleSave}
       />
 
       <ConfirmDialog
         open={confirmation.open && !backendUnavailable}
-        onOpenChange={(
-          open,
-        ) => {
+        onOpenChange={(open) => {
           if (!open) {
-            confirmation.close()
+            confirmation.close();
           }
         }}
-        title={
-          confirmation.options
-            ?.title ?? ""
-        }
-        description={
-          confirmation.options
-            ?.description
-        }
-        confirmLabel={
-          confirmation.options
-            ?.confirmLabel
-        }
-        cancelLabel={
-          confirmation.options
-            ?.cancelLabel
-        }
-        variant={
-          confirmation.options
-            ?.variant
-        }
-        loading={
-          confirmation.loading
-        }
-        onConfirm={
-          confirmation.handleConfirm
-        }
+        title={confirmation.options?.title ?? ""}
+        description={confirmation.options?.description}
+        confirmLabel={confirmation.options?.confirmLabel}
+        cancelLabel={confirmation.options?.cancelLabel}
+        variant={confirmation.options?.variant}
+        loading={confirmation.loading}
+        onConfirm={confirmation.handleConfirm}
       />
     </div>
-  )
+  );
 }
 
 function RoomCardSkeleton() {
@@ -592,7 +420,7 @@ function RoomCardSkeleton() {
         </Card>
       ))}
     </div>
-  )
+  );
 }
 
 function RoomTableSkeleton() {
@@ -652,9 +480,9 @@ function RoomTableSkeleton() {
         </TableBody>
       </Table>
     </Card>
-  )
+  );
 }
 
 function SkeletonBlock({ className }: { className: string }) {
-  return <div aria-hidden="true" className={`rounded bg-muted ${className}`} />
+  return <div aria-hidden="true" className={`rounded bg-muted ${className}`} />;
 }

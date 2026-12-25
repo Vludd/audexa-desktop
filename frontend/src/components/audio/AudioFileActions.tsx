@@ -1,12 +1,12 @@
-import { Pencil, Trash2 } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { t } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 interface Props {
-  onRename?: () => void
-  onDelete?: () => void
-  alwaysVisible?: boolean
+  onRename?: () => void;
+  onDelete?: () => void;
+  alwaysVisible?: boolean;
 }
 
 export default function AudioFileActions({
@@ -30,8 +30,8 @@ export default function AudioFileActions({
         title={t("audio.actions.rename")}
         className="text-muted-foreground hover:text-foreground"
         onClick={(event) => {
-          event.stopPropagation()
-          onRename?.()
+          event.stopPropagation();
+          onRename?.();
         }}
       >
         <Pencil className="size-3.5" />
@@ -43,12 +43,12 @@ export default function AudioFileActions({
         title={t("audio.actions.delete")}
         className="text-muted-foreground hover:text-destructive"
         onClick={(event) => {
-          event.stopPropagation()
-          onDelete?.()
+          event.stopPropagation();
+          onDelete?.();
         }}
       >
         <Trash2 className="size-3.5" />
       </Button>
     </div>
-  )
+  );
 }

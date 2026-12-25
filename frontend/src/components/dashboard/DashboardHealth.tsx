@@ -4,17 +4,17 @@ import {
   Radio,
   Volume2,
   XCircle,
-} from "lucide-react"
+} from "lucide-react";
 
-import type { LogEntry, Room, SystemStatus } from "@/types"
-import type { BackendConnectionState } from "@/api/client"
-import { t } from "@/i18n"
+import type { LogEntry, Room, SystemStatus } from "@/types";
+import type { BackendConnectionState } from "@/api/client";
+import { t } from "@/i18n";
 
 interface DashboardHealthProps {
-  rooms: Room[]
-  system: SystemStatus
-  connectionState: BackendConnectionState
-  logs: LogEntry[]
+  rooms: Room[];
+  system: SystemStatus;
+  connectionState: BackendConnectionState;
+  logs: LogEntry[];
 }
 
 export default function DashboardHealth({
@@ -23,36 +23,58 @@ export default function DashboardHealth({
   connectionState,
   logs,
 }: DashboardHealthProps) {
-  const playingRooms = rooms.filter(
-    (room) => room.status === "playing",
-  )
+  const playingRooms = rooms.filter((room) => room.status === "playing");
 
-  const backendUnavailable = connectionState !== "online"
-  const systemHealthy = !backendUnavailable && system.state === "ready"
-  const systemDegraded = !backendUnavailable && system.state === "degraded"
+  const backendUnavailable = connectionState !== "online";
+  const systemHealthy = !backendUnavailable && system.state === "ready";
+  const systemDegraded = !backendUnavailable && system.state === "degraded";
 
   const issues = logs.filter((log) => {
-    if (log.level !== "ERROR" && log.level !== "WARNING") return false
-    if (system.state === "disconnected") return true
+    if (log.level !== "ERROR" && log.level !== "WARNING") return false;
+    if (system.state === "disconnected") return true;
 
-    const searchableText = [log.event, log.message, log.context?.exceptionMessage]
+    const searchableText = [
+      log.event,
+      log.message,
+      log.context?.exceptionMessage,
+    ]
       .filter((value): value is string => typeof value === "string")
       .join(" ")
-      .toLowerCase()
+      .toLowerCase();
 
     return !(
       searchableText.includes("device_unavailable") ||
       searchableText.includes("аудиоустройство отключено")
-    )
-  })
+    );
+  });
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <HealthCard
         icon={systemHealthy ? CheckCircle2 : XCircle}
         label={t("dashboard.health.system")}
-        value={connectionState === "offline" ? t("dashboard.backendOffline") : connectionState === "reconnecting" ? t("dashboard.backendReconnecting") : system.state === "ready" ? t("common.online") : system.state === "degraded" ? t("dashboard.degraded") : system.state === "initializing" ? t("dashboard.initializing") : system.state === "unconfigured" ? t("dashboard.unconfigured") : t("common.offline")}
-        status={systemHealthy ? "success" : systemDegraded || connectionState === "reconnecting" ? "warning" : "error"}
+        value={
+          connectionState === "offline"
+            ? t("dashboard.backendOffline")
+            : connectionState === "reconnecting"
+              ? t("dashboard.backendReconnecting")
+              : system.state === "ready"
+                ? t("common.online")
+                : system.state === "degraded"
+                  ? t("dashboard.degraded")
+                  : system.state === "initializing"
+                    ? t("dashboard.initializing")
+                    : system.state === "unconfigured"
+                      ? t("dashboard.unconfigured")
+                      : t("common.offline")
+        }
+        status={
+          systemHealthy
+            ? "success"
+            : systemDegraded || connectionState === "reconnecting"
+              ? "warning"
+              : "error"
+        }
       />
 
       <HealthCard
@@ -83,7 +105,7 @@ export default function DashboardHealth({
         status={issues.length > 0 ? "warning" : "success"}
       />
     </div>
-  )
+  );
 }
 
 function HealthCard({
@@ -93,11 +115,11 @@ function HealthCard({
   description,
   status,
 }: {
-  icon: React.ComponentType<{ className?: string }>
-  label: string
-  value: number | string
-  description?: string
-  status?: "success" | "warning" | "error"
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: number | string;
+  description?: string;
+  status?: "success" | "warning" | "error";
 }) {
   const iconClass =
     status === "success"
@@ -106,7 +128,7 @@ function HealthCard({
         ? "bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400"
         : status === "error"
           ? "bg-destructive/10 text-destructive"
-          : "bg-primary/10 text-primary"
+          : "bg-primary/10 text-primary";
 
   return (
     <div className="flex flex-row items-center gap-3 px-4 py-4 rounded-lg border bg-card text-card-foreground shadow-sm xl:flex-1">
@@ -132,5 +154,5 @@ function HealthCard({
         )}
       </div>
     </div>
-  )
+  );
 }

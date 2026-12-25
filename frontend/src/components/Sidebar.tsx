@@ -8,19 +8,19 @@ import {
   Monitor,
   ScrollText,
   Settings,
-} from "lucide-react"
+} from "lucide-react";
 
-import { cn } from "@/lib/utils"
-import { apiRequest } from "@/api/client"
-import { LogOut } from "lucide-react"
-import { t, type TranslationKey } from "@/i18n"
-import type { Page } from "../types"
-import audexaIcon from "../../../assets/branding/audexa-icon.svg"
+import { cn } from "@/lib/utils";
+import { apiRequest } from "@/api/client";
+import { LogOut } from "lucide-react";
+import { t, type TranslationKey } from "@/i18n";
+import type { Page } from "../types";
+import audexaIcon from "../../../assets/branding/audexa-icon.svg";
 
 interface Props {
-  current: Page
-  onChange: (page: Page) => void
-  role: string
+  current: Page;
+  onChange: (page: Page) => void;
+  role: string;
 }
 
 const NAV: { page: Page; labelKey: TranslationKey; Icon: typeof Home }[] = [
@@ -31,20 +31,28 @@ const NAV: { page: Page; labelKey: TranslationKey; Icon: typeof Home }[] = [
   { page: "medialibrary", labelKey: "nav.mediaLibrary", Icon: Music },
   { page: "mediahosts", labelKey: "nav.mediaHosts", Icon: Monitor },
   { page: "integrations", labelKey: "nav.integrations", Icon: Cable },
-]
+];
 
-const UTILITY_NAV: { page: Page; labelKey: TranslationKey; Icon: typeof Home }[] = [
+const UTILITY_NAV: {
+  page: Page;
+  labelKey: TranslationKey;
+  Icon: typeof Home;
+}[] = [
   { page: "settings", labelKey: "nav.settings", Icon: Settings },
   { page: "logs", labelKey: "nav.logs", Icon: ScrollText },
-]
+];
 
 export default function Sidebar({ current, onChange, role }: Props) {
-  const isAdmin = role === "Administrator"
+  const isAdmin = role === "Administrator";
   async function logout() {
-    try { await apiRequest("/api/auth/logout", { method: "POST" }) } catch { /* clear local token even if backend is offline */ }
-    sessionStorage.removeItem("audexa.session.token")
-    sessionStorage.removeItem("audexa.session.user")
-    window.location.reload()
+    try {
+      await apiRequest("/api/auth/logout", { method: "POST" });
+    } catch {
+      /* clear local token even if backend is offline */
+    }
+    sessionStorage.removeItem("audexa.session.token");
+    sessionStorage.removeItem("audexa.session.user");
+    window.location.reload();
   }
   return (
     <aside className="flex w-16 shrink-0 flex-col border-r bg-card lg:w-[228px]">
@@ -55,8 +63,12 @@ export default function Sidebar({ current, onChange, role }: Props) {
           </div>
 
           <div className="hidden min-w-0 lg:block">
-            <div className="text-[13px] font-bold leading-4 text-foreground">AUDEXA</div>
-            <div className="text-[10px] font-bold tracking-[0.04em] leading-3 text-primary">MEDIA CONTROL</div>
+            <div className="text-[13px] font-bold leading-4 text-foreground">
+              AUDEXA
+            </div>
+            <div className="text-[10px] font-bold tracking-[0.04em] leading-3 text-primary">
+              MEDIA CONTROL
+            </div>
           </div>
         </div>
 
@@ -67,34 +79,39 @@ export default function Sidebar({ current, onChange, role }: Props) {
 
       <nav className="flex min-h-0 flex-1 flex-col p-2">
         <div className="flex flex-col gap-0.5">
-          {NAV.filter(({ page }) => isAdmin || (page !== "mediahosts" && page !== "integrations")).map(({ page, labelKey, Icon }) => {
-          const active = current === page
-          return (
-            <button
-              key={page}
-              type="button"
-              onClick={() => onChange(page)}
-              aria-label={t(labelKey)}
-              title={t(labelKey)}
-              className={cn(
-                "flex h-8 w-full items-center justify-center gap-2 rounded-md px-0 text-left text-[13px] transition-colors lg:justify-start lg:px-2.5",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active
-                  ? "bg-primary font-semibold text-primary-foreground shadow-sm"
-                  : "text-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              <Icon className="size-4 shrink-0" />
-              <span className="hidden lg:inline">{t(labelKey)}</span>
-            </button>
-          )
+          {NAV.filter(
+            ({ page }) =>
+              isAdmin || (page !== "mediahosts" && page !== "integrations"),
+          ).map(({ page, labelKey, Icon }) => {
+            const active = current === page;
+            return (
+              <button
+                key={page}
+                type="button"
+                onClick={() => onChange(page)}
+                aria-label={t(labelKey)}
+                title={t(labelKey)}
+                className={cn(
+                  "flex h-8 w-full items-center justify-center gap-2 rounded-md px-0 text-left text-[13px] transition-colors lg:justify-start lg:px-2.5",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "bg-primary font-semibold text-primary-foreground shadow-sm"
+                    : "text-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="size-4 shrink-0" />
+                <span className="hidden lg:inline">{t(labelKey)}</span>
+              </button>
+            );
           })}
         </div>
 
         <div className="mt-auto border-t pt-2">
           <div className="flex flex-col gap-0.5">
-            {UTILITY_NAV.filter(({ page }) => isAdmin || (page !== "settings" && page !== "logs")).map(({ page, labelKey, Icon }) => {
-              const active = current === page
+            {UTILITY_NAV.filter(
+              ({ page }) => isAdmin || (page !== "settings" && page !== "logs"),
+            ).map(({ page, labelKey, Icon }) => {
+              const active = current === page;
               return (
                 <button
                   key={page}
@@ -113,7 +130,7 @@ export default function Sidebar({ current, onChange, role }: Props) {
                   <Icon className="size-4 shrink-0" />
                   <span className="hidden lg:inline">{t(labelKey)}</span>
                 </button>
-              )
+              );
             })}
           </div>
           <button
@@ -129,5 +146,5 @@ export default function Sidebar({ current, onChange, role }: Props) {
         </div>
       </nav>
     </aside>
-  )
+  );
 }

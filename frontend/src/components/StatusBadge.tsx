@@ -1,13 +1,13 @@
-import type { RoomStatus } from "@/types"
-import { Badge } from "@/components/ui/badge"
-import { t, type TranslationKey } from "@/i18n"
+import type { RoomStatus } from "@/types";
+import { Badge } from "@/components/ui/badge";
+import { t, type TranslationKey } from "@/i18n";
 
 const CONFIG: Record<
   RoomStatus,
   {
-    variant: "success" | "warning" | "secondary" | "destructive"
-    dotClass: string
-    labelKey: TranslationKey
+    variant: "success" | "warning" | "secondary" | "destructive";
+    dotClass: string;
+    labelKey: TranslationKey;
   }
 > = {
   idle: {
@@ -45,14 +45,14 @@ const CONFIG: Record<
     dotClass: "bg-red-500",
     labelKey: "rooms.status.error",
   },
-}
+};
 
 interface Props {
-  status: RoomStatus
+  status: RoomStatus;
 }
 
 export default function StatusBadge({ status }: Props) {
-  const config = CONFIG[status]
+  const config = CONFIG[status];
 
   return (
     <Badge variant={config.variant} className="gap-1.5">
@@ -63,5 +63,5 @@ export default function StatusBadge({ status }: Props) {
 
       {t(config.labelKey)}
     </Badge>
-  )
+  );
 }

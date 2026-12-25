@@ -1,9 +1,9 @@
-import { useState } from "react"
+import { useState } from "react";
 
-import { Plus, Save } from "lucide-react"
+import { Plus, Save } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -11,21 +11,21 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/ui/dialog";
 
-import type { Room } from "@/types"
-import { t } from "@/i18n"
+import type { Room } from "@/types";
+import { t } from "@/i18n";
 
 export interface RoomFormData {
-  name: string
-  volume: number
+  name: string;
+  volume: number;
 }
 
 interface Props {
-  open: boolean
-  room?: Room | null
-  onOpenChange: (open: boolean) => void
-  onSave: (data: RoomFormData) => void | Promise<void>
+  open: boolean;
+  room?: Room | null;
+  onOpenChange: (open: boolean) => void;
+  onSave: (data: RoomFormData) => void | Promise<void>;
 }
 
 export default function RoomDialog({
@@ -34,59 +34,53 @@ export default function RoomDialog({
   onOpenChange,
   onSave,
 }: Props) {
-  const isEditing = Boolean(room)
-  const [name, setName] = useState(() => room?.name ?? "")
-  const [volume, setVolume] = useState(() =>
-    String(room?.volume ?? 100),
-  )
-  const [nameError, setNameError] = useState("")
-  const [submitError, setSubmitError] = useState("")
-  const [isSaving, setIsSaving] = useState(false)
+  const isEditing = Boolean(room);
+  const [name, setName] = useState(() => room?.name ?? "");
+  const [volume, setVolume] = useState(() => String(room?.volume ?? 100));
+  const [nameError, setNameError] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (isSaving) return
+    if (isSaving) return;
     if (!nextOpen) {
-      setNameError("")
-      setSubmitError("")
+      setNameError("");
+      setSubmitError("");
     }
-    onOpenChange(nextOpen)
-  }
+    onOpenChange(nextOpen);
+  };
 
-  const handleSubmit = async (
-    event: React.SubmitEvent<HTMLFormElement>,
-  ) => {
-    event.preventDefault()
-    const normalizedName = name.trim()
+  const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedName = name.trim();
 
     if (!normalizedName) {
-      setNameError(t("rooms.dialog.nameRequired"))
-      return
+      setNameError(t("rooms.dialog.nameRequired"));
+      return;
     }
 
-    setNameError("")
-    setSubmitError("")
+    setNameError("");
+    setSubmitError("");
 
-    const parsedVolume = Number(volume)
+    const parsedVolume = Number(volume);
     const normalizedVolume = Number.isFinite(parsedVolume)
       ? Math.min(100, Math.max(0, parsedVolume))
-      : 100
+      : 100;
 
     try {
-      setIsSaving(true)
+      setIsSaving(true);
       await onSave({
         name: normalizedName,
         volume: normalizedVolume,
-      })
+      });
     } catch (error) {
       setSubmitError(
-        error instanceof Error
-          ? error.message
-          : t("rooms.dialog.saveFailed"),
-      )
+        error instanceof Error ? error.message : t("rooms.dialog.saveFailed"),
+      );
     } finally {
-      setIsSaving(false)
+      setIsSaving(false);
     }
-  }
+  };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -171,5 +165,5 @@ export default function RoomDialog({
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

@@ -1,52 +1,40 @@
-import { t } from "@/i18n"
+import { t } from "@/i18n";
 
-import { Calendar } from "lucide-react"
+import { Calendar } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 
-import type {
-  Scenario,
-  ScheduleFormData,
-  Weekday,
-} from "@/types"
+import type { Scenario, ScheduleFormData, Weekday } from "@/types";
 
 interface Props {
-  open: boolean
-  editing: boolean
-  form: ScheduleFormData
-  scenarios: Scenario[]
-  onOpenChange: (open: boolean) => void
-  onChange: (form: ScheduleFormData) => void
-  onSave: () => void
-  isSaving?: boolean
+  open: boolean;
+  editing: boolean;
+  form: ScheduleFormData;
+  scenarios: Scenario[];
+  onOpenChange: (open: boolean) => void;
+  onChange: (form: ScheduleFormData) => void;
+  onSave: () => void;
+  isSaving?: boolean;
 }
 
-const DAYS: Weekday[] = [
-  "mon",
-  "tue",
-  "wed",
-  "thu",
-  "fri",
-  "sat",
-  "sun",
-]
+const DAYS: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 export default function ScheduleDialog({
   open,
@@ -62,12 +50,10 @@ export default function ScheduleDialog({
     onChange({
       ...form,
       days: form.days.includes(day)
-        ? form.days.filter(
-            (item) => item !== day,
-          )
+        ? form.days.filter((item) => item !== day)
         : [...form.days, day],
-    })
-  }
+    });
+  };
 
   const canSave =
     Boolean(form.time) &&
@@ -76,13 +62,10 @@ export default function ScheduleDialog({
       ? Boolean(form.executionDate)
       : form.repeat === "weekly"
         ? form.days.length > 0
-        : true)
+        : true);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -110,17 +93,13 @@ export default function ScheduleDialog({
 
           <FormRow label={t("schedule.dialog.scenario")}>
             <Select
-              value={
-                form.scenarioId
-                  ? String(form.scenarioId)
-                  : undefined
-              }
+              value={form.scenarioId ? String(form.scenarioId) : undefined}
               onValueChange={(value) => {
-                if (!value) return
+                if (!value) return;
                 onChange({
                   ...form,
                   scenarioId: value,
-                })
+                });
               }}
             >
               <SelectTrigger className="w-full min-w-0">
@@ -129,7 +108,8 @@ export default function ScheduleDialog({
                   placeholder={t("schedule.dialog.chooseScenario")}
                 >
                   {scenarios.find(
-                    (scenario) => String(scenario.id) === String(form.scenarioId),
+                    (scenario) =>
+                      String(scenario.id) === String(form.scenarioId),
                   )?.name ?? t("schedule.dialog.scenarioNotFound")}
                 </SelectValue>
               </SelectTrigger>
@@ -154,27 +134,20 @@ export default function ScheduleDialog({
             <FormRow label={t("schedule.dialog.weekdays")}>
               <div className="flex flex-wrap gap-2">
                 {DAYS.map((dayKey) => {
-                  const active =
-                    form.days.includes(dayKey)
+                  const active = form.days.includes(dayKey);
 
                   return (
                     <Button
                       key={dayKey}
                       type="button"
                       size="sm"
-                      variant={
-                        active
-                          ? "default"
-                          : "outline"
-                      }
-                      onClick={() =>
-                        toggleDay(dayKey)
-                      }
+                      variant={active ? "default" : "outline"}
+                      onClick={() => toggleDay(dayKey)}
                       className="min-w-10"
                     >
                       {t(`schedule.weekdays.${dayKey}`)}
                     </Button>
-                  )
+                  );
                 })}
               </div>
 
@@ -190,21 +163,19 @@ export default function ScheduleDialog({
             <Select
               value={form.repeat}
               onValueChange={(value) => {
-                const repeat = value as ScheduleFormData["repeat"]
+                const repeat = value as ScheduleFormData["repeat"];
                 onChange({
                   ...form,
                   repeat,
                   executionDate:
                     repeat === "once"
-                      ? form.executionDate ?? getLocalDateString()
+                      ? (form.executionDate ?? getLocalDateString())
                       : null,
-                })
+                });
               }}
             >
               <SelectTrigger>
-                <SelectValue>
-                  {t(`schedule.repeat.${form.repeat}`)}
-                </SelectValue>
+                <SelectValue>{t(`schedule.repeat.${form.repeat}`)}</SelectValue>
               </SelectTrigger>
 
               <SelectContent>
@@ -266,9 +237,7 @@ export default function ScheduleDialog({
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
-              onOpenChange(false)
-            }
+            onClick={() => onOpenChange(false)}
           >
             {t("common.cancel")}
           </Button>
@@ -285,28 +254,28 @@ export default function ScheduleDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 function FormRow({
   label,
   children,
 }: {
-  label: string
-  children: React.ReactNode
+  label: string;
+  children: React.ReactNode;
 }) {
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
       {children}
     </div>
-  )
+  );
 }
 
 function getLocalDateString() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, "0")
-  const day = String(now.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }

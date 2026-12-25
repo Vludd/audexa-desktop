@@ -1,71 +1,75 @@
-import { useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react";
 
-import { en } from "./locales/en"
-import { kz } from "./locales/kz"
-import { ru } from "./locales/ru"
-import type { Locale, TranslationPath, TranslationTree } from "./types"
+import { en } from "./locales/en";
+import { kz } from "./locales/kz";
+import { ru } from "./locales/ru";
+import type { Locale, TranslationPath, TranslationTree } from "./types";
 
-export type TranslationKey = TranslationPath<typeof ru>
+export type TranslationKey = TranslationPath<typeof ru>;
 
-const dictionaries: Record<Locale, TranslationTree> = { ru, en, kz }
+const dictionaries: Record<Locale, TranslationTree> = { ru, en, kz };
 
-export const DEFAULT_LOCALE: Locale = "ru"
-export const SUPPORTED_UI_LOCALES: Locale[] = ["ru", "en"]
+export const DEFAULT_LOCALE: Locale = "ru";
+export const SUPPORTED_UI_LOCALES: Locale[] = ["ru", "en"];
 
-const STORAGE_KEY = "audexa.locale"
+const STORAGE_KEY = "audexa.locale";
 
-let currentLocale: Locale = DEFAULT_LOCALE
-const listeners = new Set<() => void>()
+let currentLocale: Locale = DEFAULT_LOCALE;
+const listeners = new Set<() => void>();
 
 function getStoredLocale(): Locale {
-  if (typeof window === "undefined") return DEFAULT_LOCALE
+  if (typeof window === "undefined") return DEFAULT_LOCALE;
 
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    return stored === "en" || stored === "ru" ? stored : DEFAULT_LOCALE
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return stored === "en" || stored === "ru" ? stored : DEFAULT_LOCALE;
   } catch {
-    return DEFAULT_LOCALE
+    return DEFAULT_LOCALE;
   }
 }
 
 if (typeof window !== "undefined") {
-  currentLocale = getStoredLocale()
+  currentLocale = getStoredLocale();
 }
 
 function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 function getSnapshot() {
-  return currentLocale
+  return currentLocale;
 }
 
 export function setLocale(locale: Locale) {
   if (!SUPPORTED_UI_LOCALES.includes(locale) || locale === currentLocale) {
-    return
+    return;
   }
 
-  currentLocale = locale
+  currentLocale = locale;
 
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STORAGE_KEY, locale)
+      window.localStorage.setItem(STORAGE_KEY, locale);
     } catch {
       // The selected locale remains active for the current session.
     }
   }
 
-  listeners.forEach((listener) => listener())
+  listeners.forEach((listener) => listener());
 }
 
 export function useLocale() {
-  const locale = useSyncExternalStore(subscribe, getSnapshot, () => DEFAULT_LOCALE)
+  const locale = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    () => DEFAULT_LOCALE,
+  );
 
   return {
     locale,
     setLocale,
-  }
+  };
 }
 
 function resolveKey(
@@ -73,30 +77,30 @@ function resolveKey(
   key: string,
 ): string | undefined {
   const value = key.split(".").reduce<unknown>((current, part) => {
-    if (!current || typeof current !== "object") return undefined
-    return (current as Record<string, unknown>)[part]
-  }, dictionary)
+    if (!current || typeof current !== "object") return undefined;
+    return (current as Record<string, unknown>)[part];
+  }, dictionary);
 
-  return typeof value === "string" ? value : undefined
+  return typeof value === "string" ? value : undefined;
 }
 
 export function t(
   key: TranslationKey,
   variables?: Record<string, string | number>,
 ): string {
-  const value = resolveKey(dictionaries[currentLocale], key)
+  const value = resolveKey(dictionaries[currentLocale], key);
 
   if (!value) {
-    return key
+    return key;
   }
 
   if (!variables) {
-    return value
+    return value;
   }
 
   return value.replace(/\{(\w+)\}/g, (_, name: string) =>
     String(variables[name] ?? `{${name}}`),
-  )
+  );
 }
 
 export function formatDate(
@@ -108,7 +112,7 @@ export function formatDate(
       ? "kk-KZ"
       : currentLocale === "en"
         ? "en-US"
-        : "ru-RU"
+        : "ru-RU";
 
   return new Intl.DateTimeFormat(locale, {
     weekday: "long",
@@ -116,7 +120,7 @@ export function formatDate(
     month: "long",
     year: "numeric",
     ...options,
-  }).format(date)
+  }).format(date);
 }
 
 export function formatTime(date: Date): string {
@@ -125,14 +129,14 @@ export function formatTime(date: Date): string {
       ? "kk-KZ"
       : currentLocale === "en"
         ? "en-US"
-        : "ru-RU"
+        : "ru-RU";
 
   return new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-  }).format(date)
+  }).format(date);
 }
 
-export { dictionaries }
-export type { Locale }
+export { dictionaries };
+export type { Locale };

@@ -1,15 +1,15 @@
-import type { Scenario } from "@/types"
-import type { ScenarioSaveStatus } from "@/hooks/useScenarios"
-import { cn } from "cn"
-import { t } from "@/i18n"
-import { formatTime } from "@/lib/audio"
-import { getScenarioDuration } from "@/lib/scenarios"
+import type { Scenario } from "@/types";
+import type { ScenarioSaveStatus } from "@/hooks/useScenarios";
+import { cn } from "cn";
+import { t } from "@/i18n";
+import { formatTime } from "@/lib/audio";
+import { getScenarioDuration } from "@/lib/scenarios";
 
 interface Props {
-  scenarios: Scenario[]
-  selected: string | null
-  onSelect: (id: string) => void
-  saveStatuses: Record<string, ScenarioSaveStatus>
+  scenarios: Scenario[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  saveStatuses: Record<string, ScenarioSaveStatus>;
 }
 
 export default function ScenarioList({
@@ -30,7 +30,7 @@ export default function ScenarioList({
         </div>
       ) : (
         scenarios.map((scenario, index) => {
-          const active = selected === scenario.id
+          const active = selected === scenario.id;
 
           return (
             <button
@@ -86,9 +86,7 @@ export default function ScenarioList({
 
                 <span>·</span>
 
-                <span>
-                  {formatTime(getScenarioDuration(scenario))}
-                </span>
+                <span>{formatTime(getScenarioDuration(scenario))}</span>
 
                 {saveStatuses[scenario.id] && (
                   <>
@@ -102,15 +100,17 @@ export default function ScenarioList({
                             : "text-muted-foreground",
                       )}
                     >
-                      {t(`scenarios.editor.saveStatus.${saveStatuses[scenario.id]}`)}
+                      {t(
+                        `scenarios.editor.saveStatus.${saveStatuses[scenario.id]}`,
+                      )}
                     </span>
                   </>
                 )}
               </div>
             </button>
-          )
+          );
         })
       )}
     </aside>
-  )
+  );
 }

@@ -7,29 +7,29 @@ import {
   Square,
   Volume2,
   VolumeX,
-} from "lucide-react"
-import { useMemo } from "react"
+} from "lucide-react";
+import { useMemo } from "react";
 
-import { Button } from "@/components/ui/button"
-import { Slider } from "@/components/ui/slider"
-import type { AudioFile } from "@/types"
-import { t } from "@/i18n"
-import { formatTime } from "@/lib/audio"
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import type { AudioFile } from "@/types";
+import { t } from "@/i18n";
+import { formatTime } from "@/lib/audio";
 
 interface Props {
-  file: AudioFile | null
-  isPlaying: boolean
-  isPlayPending: boolean
-  playbackError: string | null
-  currentTime: number
-  duration: number
-  previewVolume: number
-  onPlay: () => void
-  onPause: () => void
-  onStop: () => void
-  onSeek: (value: number) => void
-  onPreviewVolumeChange: (value: number) => void
-  onSkip: (seconds: number) => void
+  file: AudioFile | null;
+  isPlaying: boolean;
+  isPlayPending: boolean;
+  playbackError: string | null;
+  currentTime: number;
+  duration: number;
+  previewVolume: number;
+  onPlay: () => void;
+  onPause: () => void;
+  onStop: () => void;
+  onSeek: (value: number) => void;
+  onPreviewVolumeChange: (value: number) => void;
+  onSkip: (seconds: number) => void;
 }
 
 export default function AudioPlayer({
@@ -47,22 +47,15 @@ export default function AudioPlayer({
   onPreviewVolumeChange,
   onSkip,
 }: Props) {
-  const actualDuration =
-    duration || file?.duration || 0
+  const actualDuration = duration || file?.duration || 0;
 
   const progress = useMemo(() => {
-    if (
-      !actualDuration ||
-      !Number.isFinite(actualDuration)
-    ) {
-      return 0
+    if (!actualDuration || !Number.isFinite(actualDuration)) {
+      return 0;
     }
 
-    return Math.min(
-      (currentTime / actualDuration) * 100,
-      100,
-    )
-  }, [currentTime, actualDuration])
+    return Math.min((currentTime / actualDuration) * 100, 100);
+  }, [currentTime, actualDuration]);
 
   if (!file) {
     return (
@@ -71,7 +64,7 @@ export default function AudioPlayer({
           {t("audio.player.chooseFile")}
         </div>
       </div>
-    )
+    );
   }
 
   return (
@@ -83,11 +76,7 @@ export default function AudioPlayer({
           className="size-9 shrink-0 rounded-full"
           disabled={isPlayPending}
           onClick={isPlaying ? onPause : onPlay}
-          title={
-            isPlaying
-              ? t("audio.table.pause")
-              : t("audio.table.play")
-          }
+          title={isPlaying ? t("audio.table.pause") : t("audio.table.play")}
         >
           {isPlayPending ? (
             <Loader2 className="size-4 animate-spin" />
@@ -99,10 +88,7 @@ export default function AudioPlayer({
         </Button>
 
         <div className="min-w-44 max-w-72 shrink-0">
-          <div
-            className="truncate text-sm font-medium"
-            title={file.name}
-          >
+          <div className="truncate text-sm font-medium" title={file.name}>
             {file.name}
           </div>
 
@@ -127,20 +113,13 @@ export default function AudioPlayer({
 
             <Slider
               trackClassName="!h-1.5 bg-muted-foreground/20"
-              value={[
-                Math.min(
-                  currentTime,
-                  actualDuration,
-                ),
-              ]}
+              value={[Math.min(currentTime, actualDuration)]}
               max={actualDuration || 1}
               step={0.1}
               onValueChange={(value) => {
-                const v = Array.isArray(value)
-                  ? value[0]
-                  : value
+                const v = Array.isArray(value) ? value[0] : value;
 
-                onSeek(v ?? 0)
+                onSeek(v ?? 0);
               }}
               aria-label={t("audio.player.position")}
             />
@@ -204,9 +183,7 @@ export default function AudioPlayer({
                 ? t("audio.player.unmute")
                 : t("audio.player.mute")
             }
-            onClick={() =>
-              onPreviewVolumeChange(previewVolume === 0 ? 1 : 0)
-            }
+            onClick={() => onPreviewVolumeChange(previewVolume === 0 ? 1 : 0)}
           >
             {previewVolume === 0 ? (
               <VolumeX className="size-4" />
@@ -220,9 +197,9 @@ export default function AudioPlayer({
             max={1}
             step={0.01}
             onValueChange={(value) => {
-              const next = Array.isArray(value) ? value[0] : value
+              const next = Array.isArray(value) ? value[0] : value;
               if (typeof next === "number") {
-                onPreviewVolumeChange(next)
+                onPreviewVolumeChange(next);
               }
             }}
             aria-label={t("audio.player.previewVolume")}
@@ -230,5 +207,5 @@ export default function AudioPlayer({
         </div>
       </div>
     </div>
-  )
+  );
 }

@@ -1,29 +1,27 @@
-import { Square, X } from "lucide-react"
-import { useState } from "react"
+import { Square, X } from "lucide-react";
+import { useState } from "react";
 
-import { Button } from "@/components/ui/button"
-import type { Room } from "@/types"
-import { t } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import type { Room } from "@/types";
+import { t } from "@/i18n";
 
 interface DashboardEmergencyStopProps {
-  rooms: Room[]
-  onStopAll: () => void
+  rooms: Room[];
+  onStopAll: () => void;
 }
 
 export default function DashboardEmergencyStop({
   rooms,
   onStopAll,
 }: DashboardEmergencyStopProps) {
-  const [showDialog, setShowDialog] = useState(false)
+  const [showDialog, setShowDialog] = useState(false);
 
-  const playingRooms = rooms.filter(
-    (room) => room.status === "playing",
-  )
+  const playingRooms = rooms.filter((room) => room.status === "playing");
 
   const handleConfirm = () => {
-    onStopAll()
-    setShowDialog(false)
-  }
+    onStopAll();
+    setShowDialog(false);
+  };
 
   return (
     <>
@@ -45,10 +43,7 @@ export default function DashboardEmergencyStop({
           onClick={() => setShowDialog(true)}
           className="shrink-0"
         >
-          <Square
-            className="size-3.5"
-            fill="currentColor"
-          />
+          <Square className="size-3.5" fill="currentColor" />
           {t("dashboard.emergencyStop.stopAll")}
         </Button>
       </div>
@@ -67,10 +62,7 @@ export default function DashboardEmergencyStop({
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2
-                  id="stop-all-title"
-                  className="text-base font-semibold"
-                >
+                <h2 id="stop-all-title" className="text-base font-semibold">
                   {t("dashboard.emergencyStop.confirmTitle")}
                 </h2>
 
@@ -107,21 +99,12 @@ export default function DashboardEmergencyStop({
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowDialog(false)}
-              >
+              <Button variant="outline" onClick={() => setShowDialog(false)}>
                 {t("common.cancel")}
               </Button>
 
-              <Button
-                variant="destructive"
-                onClick={handleConfirm}
-              >
-                <Square
-                  className="size-3.5"
-                  fill="currentColor"
-                />
+              <Button variant="destructive" onClick={handleConfirm}>
+                <Square className="size-3.5" fill="currentColor" />
                 {t("dashboard.emergencyStop.stopAll")}
               </Button>
             </div>
@@ -129,5 +112,5 @@ export default function DashboardEmergencyStop({
         </div>
       )}
     </>
-  )
+  );
 }

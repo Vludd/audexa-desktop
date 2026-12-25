@@ -1,133 +1,142 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { AlertCircle, CheckCircle2, Download, RefreshCw } from "lucide-react";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react"
-import { AlertCircle, CheckCircle2, Download, RefreshCw } from "lucide-react"
-
-import { updatesApi, type UpdateCheckResponse } from "@/api/updates"
-import { t } from "@/i18n"
-import { Button } from "@/components/ui/button"
+import { updatesApi, type UpdateCheckResponse } from "@/api/updates";
+import { t } from "@/i18n";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { isDesktopApp } from "@/lib/desktop"
+} from "@/components/ui/card";
+import { isDesktopApp } from "@/lib/desktop";
 
 interface WebViewBridge {
-  postMessage: (message: { type: "install-update" }) => void
+  postMessage: (message: { type: "install-update" }) => void;
   addEventListener: (
     type: "message",
-    listener: (event: MessageEvent<{ type?: string; message?: string }>) => void,
-  ) => void
+    listener: (
+      event: MessageEvent<{ type?: string; message?: string }>,
+    ) => void,
+  ) => void;
   removeEventListener: (
     type: "message",
-    listener: (event: MessageEvent<{ type?: string; message?: string }>) => void,
-  ) => void
+    listener: (
+      event: MessageEvent<{ type?: string; message?: string }>,
+    ) => void,
+  ) => void;
 }
 
-type VersionComparison = -1 | 0 | 1
+type VersionComparison = -1 | 0 | 1;
 
 function compareVersions(
   left: string,
   right: string,
 ): VersionComparison | null {
   const normalize = (version: string) => {
-    const value = version.trim().replace(/^v/i, "").split("+", 1)[0]
-    const prereleaseSeparator = value.indexOf("-")
+    const value = version.trim().replace(/^v/i, "").split("+", 1)[0];
+    const prereleaseSeparator = value.indexOf("-");
     const release =
-      prereleaseSeparator === -1
-        ? value
-        : value.slice(0, prereleaseSeparator)
+      prereleaseSeparator === -1 ? value : value.slice(0, prereleaseSeparator);
     const prerelease =
-      prereleaseSeparator === -1
-        ? null
-        : value.slice(prereleaseSeparator + 1)
-    const parts = release.split(".")
+      prereleaseSeparator === -1 ? null : value.slice(prereleaseSeparator + 1);
+    const parts = release.split(".");
 
-    if (
-      parts.length === 0 ||
-      parts.some((part) => !/^\d+$/.test(part))
-    ) {
-      return null
+    if (parts.length === 0 || parts.some((part) => !/^\d+$/.test(part))) {
+      return null;
     }
 
     return {
       parts: parts.map(Number),
       prerelease: prerelease?.split(".") ?? null,
-    }
-  }
+    };
+  };
 
-  const a = normalize(left)
-  const b = normalize(right)
+  const a = normalize(left);
+  const b = normalize(right);
 
-  if (!a || !b) return null
+  if (!a || !b) return null;
 
-  const length = Math.max(a.parts.length, b.parts.length)
+  const length = Math.max(a.parts.length, b.parts.length);
 
   for (let index = 0; index < length; index += 1) {
-    const leftPart = a.parts[index] ?? 0
-    const rightPart = b.parts[index] ?? 0
+    const leftPart = a.parts[index] ?? 0;
+    const rightPart = b.parts[index] ?? 0;
 
     if (leftPart !== rightPart) {
-      return leftPart > rightPart ? 1 : -1
+      return leftPart > rightPart ? 1 : -1;
     }
   }
 
-  if (a.prerelease === null && b.prerelease === null) return 0
-  if (a.prerelease === null) return 1
-  if (b.prerelease === null) return -1
+  if (a.prerelease === null && b.prerelease === null) return 0;
+  if (a.prerelease === null) return 1;
+  if (b.prerelease === null) return -1;
 
-  const prereleaseLength = Math.max(
-    a.prerelease.length,
-    b.prerelease.length,
-  )
+  const prereleaseLength = Math.max(a.prerelease.length, b.prerelease.length);
 
   for (let index = 0; index < prereleaseLength; index += 1) {
-    const leftPart = a.prerelease[index]
-    const rightPart = b.prerelease[index]
+    const leftPart = a.prerelease[index];
+    const rightPart = b.prerelease[index];
 
-    if (leftPart === undefined) return -1
-    if (rightPart === undefined) return 1
-    if (leftPart === rightPart) continue
+    if (leftPart === undefined) return -1;
+    if (rightPart === undefined) return 1;
+    if (leftPart === rightPart) continue;
 
-    const leftNumeric = /^\d+$/.test(leftPart)
-    const rightNumeric = /^\d+$/.test(rightPart)
+    const leftNumeric = /^\d+$/.test(leftPart);
+    const rightNumeric = /^\d+$/.test(rightPart);
 
     if (leftNumeric && rightNumeric) {
-      return Number(leftPart) > Number(rightPart) ? 1 : -1
+      return Number(leftPart) > Number(rightPart) ? 1 : -1;
     }
 
-    if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1
-    return leftPart > rightPart ? 1 : -1
+    if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
+    return leftPart > rightPart ? 1 : -1;
   }
 
-  return 0
+  return 0;
 }
 
 function renderInlineMarkdown(text: string): ReactNode[] {
-  const tokenPattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s)]+)/g
-  const nodes: ReactNode[] = []
-  let lastIndex = 0
+  const tokenPattern =
+    /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s)]+)/g;
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
 
   for (const match of text.matchAll(tokenPattern)) {
-    const value = match[0]
-    const index = match.index ?? 0
+    const value = match[0];
+    const index = match.index ?? 0;
 
     if (index > lastIndex) {
-      nodes.push(text.slice(lastIndex, index))
+      nodes.push(text.slice(lastIndex, index));
     }
 
     if (value.startsWith("**")) {
-      nodes.push(<strong key={`strong-${index}`} className="font-semibold text-foreground">{value.slice(2, -2)}</strong>)
+      nodes.push(
+        <strong
+          key={`strong-${index}`}
+          className="font-semibold text-foreground"
+        >
+          {value.slice(2, -2)}
+        </strong>,
+      );
     } else if (value.startsWith("*") || value.startsWith("_")) {
-      nodes.push(<em key={`em-${index}`}>{value.slice(1, -1)}</em>)
+      nodes.push(<em key={`em-${index}`}>{value.slice(1, -1)}</em>);
     } else if (value.startsWith("`")) {
-      nodes.push(<code key={`code-${index}`} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">{value.slice(1, -1)}</code>)
+      nodes.push(
+        <code
+          key={`code-${index}`}
+          className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]"
+        >
+          {value.slice(1, -1)}
+        </code>,
+      );
     } else {
-      const markdownLink = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(value)
-      const url = markdownLink?.[2] ?? (value.startsWith("http") ? value : null)
-      const label = markdownLink?.[1] ?? url
+      const markdownLink = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(value);
+      const url =
+        markdownLink?.[2] ?? (value.startsWith("http") ? value : null);
+      const label = markdownLink?.[1] ?? url;
 
       if (url && label) {
         nodes.push(
@@ -140,212 +149,222 @@ function renderInlineMarkdown(text: string): ReactNode[] {
           >
             {label}
           </a>,
-        )
+        );
       } else {
-        nodes.push(value)
+        nodes.push(value);
       }
     }
 
-    lastIndex = index + value.length
+    lastIndex = index + value.length;
   }
 
   if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex))
+    nodes.push(text.slice(lastIndex));
   }
 
-  return nodes
+  return nodes;
 }
 
 function renderReleaseNotes(markdown: string) {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n")
-  const elements: ReactNode[] = []
-  let listItems: string[] = []
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const elements: ReactNode[] = [];
+  let listItems: string[] = [];
 
   const flushList = () => {
-    if (listItems.length === 0) return
+    if (listItems.length === 0) return;
 
     elements.push(
-      <ul key={`list-${elements.length}`} className="my-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+      <ul
+        key={`list-${elements.length}`}
+        className="my-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground"
+      >
         {listItems.map((item, index) => (
           <li key={index}>{renderInlineMarkdown(item)}</li>
         ))}
       </ul>,
-    )
-    listItems = []
-  }
+    );
+    listItems = [];
+  };
 
   lines.forEach((rawLine, index) => {
-    const line = rawLine.trim()
+    const line = rawLine.trim();
 
     if (!line) {
-      flushList()
-      return
+      flushList();
+      return;
     }
 
     if (/^---+$/.test(line)) {
-      flushList()
-      elements.push(<hr key={`hr-${index}`} className="my-3 border-border/70" />)
-      return
+      flushList();
+      elements.push(
+        <hr key={`hr-${index}`} className="my-3 border-border/70" />,
+      );
+      return;
     }
 
-    const heading = /^(#{1,3})\s+(.+)$/.exec(line)
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     if (heading) {
-      flushList()
-      const level = heading[1].length
+      flushList();
+      const level = heading[1].length;
       elements.push(
         <p
           key={`heading-${index}`}
-          className={level === 1
-            ? "mt-3 text-base font-semibold text-foreground first:mt-0"
-            : level === 2
-              ? "mt-3 text-sm font-semibold text-foreground"
-              : "mt-2 text-sm font-medium text-foreground"}
+          className={
+            level === 1
+              ? "mt-3 text-base font-semibold text-foreground first:mt-0"
+              : level === 2
+                ? "mt-3 text-sm font-semibold text-foreground"
+                : "mt-2 text-sm font-medium text-foreground"
+          }
         >
           {renderInlineMarkdown(heading[2])}
         </p>,
-      )
-      return
+      );
+      return;
     }
 
-    const bullet = /^(?:[-*+]\s+|\d+\.\s+)(.+)$/.exec(line)
+    const bullet = /^(?:[-*+]\s+|\d+\.\s+)(.+)$/.exec(line);
     if (bullet) {
-      listItems.push(bullet[1])
-      return
+      listItems.push(bullet[1]);
+      return;
     }
 
-    flushList()
+    flushList();
     elements.push(
-      <p key={`paragraph-${index}`} className="my-1 text-sm leading-relaxed text-muted-foreground">
+      <p
+        key={`paragraph-${index}`}
+        className="my-1 text-sm leading-relaxed text-muted-foreground"
+      >
         {renderInlineMarkdown(line)}
       </p>,
-    )
-  })
+    );
+  });
 
-  flushList()
-  return elements
+  flushList();
+  return elements;
 }
 
 function getWebViewBridge(): WebViewBridge | null {
   const windowWithBridge = window as Window & {
-    chrome?: { webview?: WebViewBridge }
-  }
+    chrome?: { webview?: WebViewBridge };
+  };
 
-  return windowWithBridge.chrome?.webview ?? null
+  return windowWithBridge.chrome?.webview ?? null;
 }
 
 export default function UpdateSettings() {
-  const isDesktop = isDesktopApp()
+  const isDesktop = isDesktopApp();
 
-  const [update, setUpdate] = useState<UpdateCheckResponse | null>(
-    () => updatesApi.getCached(),
-  )
+  const [update, setUpdate] = useState<UpdateCheckResponse | null>(() =>
+    updatesApi.getCached(),
+  );
 
-  const [isChecking, setIsChecking] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null)
-  const [installRequested, setInstallRequested] = useState(false)
+  const [isChecking, setIsChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
+  const [installRequested, setInstallRequested] = useState(false);
 
-  const [hasLoaded, setHasLoaded] = useState(
-    () => Boolean(updatesApi.getCached()),
-  )
+  const [hasLoaded, setHasLoaded] = useState(() =>
+    Boolean(updatesApi.getCached()),
+  );
 
-  const isLoading = isChecking || (isDesktop && !hasLoaded)
+  const isLoading = isChecking || (isDesktop && !hasLoaded);
   const versionComparison = update
     ? compareVersions(update.currentVersion, update.latestVersion)
-    : null
+    : null;
 
   const checkForUpdates = useCallback(
     async (force = false) => {
-      if (!isDesktop) return
+      if (!isDesktop) return;
 
-      setIsChecking(true)
-      setError(null)
+      setIsChecking(true);
+      setError(null);
 
       try {
-        const result = await updatesApi.check(force)
-        setUpdate(result)
-        setLastCheckedAt(new Date())
-        setHasLoaded(true)
+        const result = await updatesApi.check(force);
+        setUpdate(result);
+        setLastCheckedAt(new Date());
+        setHasLoaded(true);
       } catch (checkError) {
         setError(
           checkError instanceof Error
             ? checkError.message
             : t("settings.updates.checkFailed"),
-        )
-        setHasLoaded(true)
+        );
+        setHasLoaded(true);
       } finally {
-        setIsChecking(false)
+        setIsChecking(false);
       }
     },
     [isDesktop],
-  )
+  );
 
   useEffect(() => {
-    const bridge = getWebViewBridge()
-    if (!bridge) return
+    const bridge = getWebViewBridge();
+    if (!bridge) return;
 
     const handleBridgeMessage = (
       event: MessageEvent<{ type?: string; message?: string }>,
     ) => {
-      if (event.data?.type !== "install-update-failed") return
+      if (event.data?.type !== "install-update-failed") return;
 
-      setInstallRequested(false)
-      setError(event.data.message || t("settings.updates.installFailed"))
-    }
+      setInstallRequested(false);
+      setError(event.data.message || t("settings.updates.installFailed"));
+    };
 
-    bridge.addEventListener("message", handleBridgeMessage)
+    bridge.addEventListener("message", handleBridgeMessage);
 
     return () => {
-      bridge.removeEventListener("message", handleBridgeMessage)
-    }
-  }, [])
+      bridge.removeEventListener("message", handleBridgeMessage);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isDesktop || updatesApi.getCached()) {
-      return
+      return;
     }
 
-    let cancelled = false
+    let cancelled = false;
 
     updatesApi.check().then(
       (result) => {
-        if (cancelled) return
+        if (cancelled) return;
 
-        setUpdate(result)
-        setLastCheckedAt(new Date())
-        setHasLoaded(true)
+        setUpdate(result);
+        setLastCheckedAt(new Date());
+        setHasLoaded(true);
       },
       (checkError: unknown) => {
-        if (cancelled) return
+        if (cancelled) return;
 
         setError(
           checkError instanceof Error
             ? checkError.message
             : t("settings.updates.checkFailed"),
-        )
-        setHasLoaded(true)
+        );
+        setHasLoaded(true);
       },
-    )
+    );
 
     return () => {
-      cancelled = true
-    }
-  }, [isDesktop])
+      cancelled = true;
+    };
+  }, [isDesktop]);
 
   const installUpdate = () => {
-    if (!isDesktop) return
+    if (!isDesktop) return;
 
-    const bridge = getWebViewBridge()
+    const bridge = getWebViewBridge();
 
     if (!bridge) {
-      setError(t("settings.updates.desktopOnly"))
-      return
+      setError(t("settings.updates.desktopOnly"));
+      return;
     }
 
-    setError(null)
-    setInstallRequested(true)
-    bridge.postMessage({ type: "install-update" })
-  }
+    setError(null);
+    setInstallRequested(true);
+    bridge.postMessage({ type: "install-update" });
+  };
 
   return (
     <Card>
@@ -444,9 +463,23 @@ export default function UpdateSettings() {
                   <details className="group border-t border-primary/15 pt-3">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs font-semibold text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
                       <span>{t("settings.updates.releaseNotes")}</span>
-                      <span className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true">
-                        <svg viewBox="0 0 20 20" fill="none" className="size-4" xmlns="http://www.w3.org/2000/svg">
-                          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <span
+                        className="text-muted-foreground transition-transform group-open:rotate-180"
+                        aria-hidden="true"
+                      >
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          className="size-4"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <path
+                            d="m5 7.5 5 5 5-5"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
                         </svg>
                       </span>
                     </summary>
@@ -490,9 +523,7 @@ export default function UpdateSettings() {
                   onClick={() => void checkForUpdates(true)}
                   disabled={isLoading || installRequested}
                 >
-                  <RefreshCw
-                    className={isLoading ? "animate-spin" : ""}
-                  />
+                  <RefreshCw className={isLoading ? "animate-spin" : ""} />
                   {t("settings.updates.checkButton")}
                 </Button>
 
@@ -512,5 +543,5 @@ export default function UpdateSettings() {
         )}
       </CardContent>
     </Card>
-  )
+  );
 }

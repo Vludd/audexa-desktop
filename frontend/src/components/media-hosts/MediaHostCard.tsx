@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react"
+import { useState, type SubmitEvent } from "react";
 import {
   Check,
   Monitor,
@@ -8,24 +8,27 @@ import {
   X,
   Camera,
   RefreshCw,
-} from "lucide-react"
+} from "lucide-react";
 
-import { mediaHostsApi, type MediaHost } from "@/api/mediaHosts"
-import DisplayCard from "@/components/media-hosts/DisplayCard"
-import MediaHostDetails from "@/components/media-hosts/MediaHostDetails"
-import MediaHostStatus from "@/components/media-hosts/MediaHostStatus"
-import { Button } from "@/components/ui/button"
-import { t } from "@/i18n"
-import { Input } from "../ui/input"
+import { mediaHostsApi, type MediaHost } from "@/api/mediaHosts";
+import DisplayCard from "@/components/media-hosts/DisplayCard";
+import MediaHostDetails from "@/components/media-hosts/MediaHostDetails";
+import MediaHostStatus from "@/components/media-hosts/MediaHostStatus";
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
+import { Input } from "../ui/input";
 
 interface Props {
-  host: MediaHost
-  busy: boolean
-  onRename: (hostId: string, name: string) => Promise<void>
-  onRevoke: (hostId: string) => Promise<void>
-  onDelete: (hostId: string) => Promise<void>
-  onUpdateDisplaySelection: (hostId: string, displayKeys: string[]) => Promise<void>
-  disabled?: boolean
+  host: MediaHost;
+  busy: boolean;
+  onRename: (hostId: string, name: string) => Promise<void>;
+  onRevoke: (hostId: string) => Promise<void>;
+  onDelete: (hostId: string) => Promise<void>;
+  onUpdateDisplaySelection: (
+    hostId: string,
+    displayKeys: string[],
+  ) => Promise<void>;
+  disabled?: boolean;
 }
 
 export default function MediaHostCard({
@@ -37,134 +40,152 @@ export default function MediaHostCard({
   onUpdateDisplaySelection,
   disabled = false,
 }: Props) {
-  const unpaired = host.status.toLowerCase() === "disabled"
-  const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(host.name)
-  const [actionError, setActionError] = useState("")
-  const [displayError, setDisplayError] = useState("")
-  const [savingDisplays, setSavingDisplays] = useState(false)
-  const [previewsOpen, setPreviewsOpen] = useState(false)
-  const [loadingPreviews, setLoadingPreviews] = useState(false)
-  const [displayPreviews, setDisplayPreviews] = useState<Record<string, { url: string | null; error: string | null }>>({})
-  const [previewError, setPreviewError] = useState("")
+  const unpaired = host.status.toLowerCase() === "disabled";
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(host.name);
+  const [actionError, setActionError] = useState("");
+  const [displayError, setDisplayError] = useState("");
+  const [savingDisplays, setSavingDisplays] = useState(false);
+  const [previewsOpen, setPreviewsOpen] = useState(false);
+  const [loadingPreviews, setLoadingPreviews] = useState(false);
+  const [displayPreviews, setDisplayPreviews] = useState<
+    Record<string, { url: string | null; error: string | null }>
+  >({});
+  const [previewError, setPreviewError] = useState("");
   const selectedDisplayKeys = host.displays
     .filter((display) => display.isSelected)
-    .map((display) => display.displayKey)
-  const selectedSignature = selectedDisplayKeys.join("\\0")
+    .map((display) => display.displayKey);
+  const selectedSignature = selectedDisplayKeys.join("\\0");
   const [displayDraft, setDisplayDraft] = useState<{
-    hostId: string
-    baseSignature: string
-    keys: string[]
-  } | null>(null)
+    hostId: string;
+    baseSignature: string;
+    keys: string[];
+  } | null>(null);
   const displaySelection =
     displayDraft?.hostId === host.id &&
     displayDraft.baseSignature === selectedSignature
       ? displayDraft.keys
-      : selectedDisplayKeys
+      : selectedDisplayKeys;
   const selectionChanged =
     displaySelection.length !== selectedDisplayKeys.length ||
-    displaySelection.some((key) => !selectedDisplayKeys.includes(key))
+    displaySelection.some((key) => !selectedDisplayKeys.includes(key));
 
   const saveName = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const normalized = name.trim()
+    event.preventDefault();
+    const normalized = name.trim();
     if (!normalized || normalized === host.name) {
-      setEditing(false)
-      setName(host.name)
-      return
+      setEditing(false);
+      setName(host.name);
+      return;
     }
 
-    setActionError("")
+    setActionError("");
     try {
-      await onRename(host.id, normalized)
-      setEditing(false)
+      await onRename(host.id, normalized);
+      setEditing(false);
     } catch (error) {
       setActionError(
         error instanceof Error
           ? error.message
           : t("mediaHosts.actions.actionError"),
-      )
+      );
     }
-  }
+  };
 
   const revoke = async () => {
-    if (!window.confirm(t("mediaHosts.actions.revokeConfirm", { name: host.name }))) return
-    setActionError("")
+    if (
+      !window.confirm(
+        t("mediaHosts.actions.revokeConfirm", { name: host.name }),
+      )
+    )
+      return;
+    setActionError("");
     try {
-      await onRevoke(host.id)
+      await onRevoke(host.id);
     } catch (error) {
       setActionError(
         error instanceof Error
           ? error.message
           : t("mediaHosts.actions.actionError"),
-      )
+      );
     }
-  }
+  };
 
   const remove = async () => {
-    if (!window.confirm(t("mediaHosts.actions.deleteConfirm", { name: host.name }))) return
-    setActionError("")
+    if (
+      !window.confirm(
+        t("mediaHosts.actions.deleteConfirm", { name: host.name }),
+      )
+    )
+      return;
+    setActionError("");
     try {
-      await onDelete(host.id)
+      await onDelete(host.id);
     } catch (error) {
       setActionError(
         error instanceof Error
           ? error.message
           : t("mediaHosts.actions.actionError"),
-      )
+      );
     }
-  }
+  };
 
   const toggleDisplay = (displayKey: string, checked: boolean) => {
     const nextKeys = checked
       ? [...displaySelection, displayKey]
-      : displaySelection.filter((key) => key !== displayKey)
+      : displaySelection.filter((key) => key !== displayKey);
 
     setDisplayDraft({
       hostId: host.id,
       baseSignature: selectedSignature,
       keys: nextKeys,
-    })
-    setDisplayError("")
-  }
+    });
+    setDisplayError("");
+  };
 
   const loadDisplayPreviews = async () => {
-    setPreviewsOpen(true)
-    setLoadingPreviews(true)
-    setPreviewError("")
+    setPreviewsOpen(true);
+    setLoadingPreviews(true);
+    setPreviewError("");
     try {
       const previews = await mediaHostsApi.captureDisplayPreviews(
         host.id,
         host.displays.map((display) => display.displayKey),
-      )
-      setDisplayPreviews(Object.fromEntries(previews.map((preview) => [
-        preview.displayKey,
-        { url: preview.imageDataUrl, error: preview.error },
-      ])))
+      );
+      setDisplayPreviews(
+        Object.fromEntries(
+          previews.map((preview) => [
+            preview.displayKey,
+            { url: preview.imageDataUrl, error: preview.error },
+          ]),
+        ),
+      );
     } catch (error) {
       setPreviewError(
-        error instanceof Error ? error.message : t("mediaHosts.previewLoadFailed"),
-      )
+        error instanceof Error
+          ? error.message
+          : t("mediaHosts.previewLoadFailed"),
+      );
     } finally {
-      setLoadingPreviews(false)
+      setLoadingPreviews(false);
     }
-  }
+  };
 
   const saveDisplaySelection = async () => {
-    setSavingDisplays(true)
-    setDisplayError("")
+    setSavingDisplays(true);
+    setDisplayError("");
     try {
-      await onUpdateDisplaySelection(host.id, displaySelection)
+      await onUpdateDisplaySelection(host.id, displaySelection);
     } catch (error) {
       setDisplayError(
         error instanceof Error
           ? error.message
           : t("mediaHosts.actions.actionError"),
-      )
+      );
     } finally {
-      setSavingDisplays(false)
+      setSavingDisplays(false);
     }
-  }
+  };
 
   return (
     <section className="overflow-hidden rounded-xl border bg-card">
@@ -200,9 +221,9 @@ export default function MediaHostCard({
                   variant="ghost"
                   disabled={busy || disabled}
                   onClick={() => {
-                    setEditing(false)
-                    setName(host.name)
-                    setActionError("")
+                    setEditing(false);
+                    setName(host.name);
+                    setActionError("");
                   }}
                   title={t("common.cancel")}
                   className="inline-flex size-8 items-center justify-center rounded-md border"
@@ -219,9 +240,9 @@ export default function MediaHostCard({
                   variant="ghost"
                   disabled={busy || disabled}
                   onClick={() => {
-                    setName(host.name)
-                    setEditing(true)
-                    setActionError("")
+                    setName(host.name);
+                    setEditing(true);
+                    setActionError("");
                   }}
                   title={t("mediaHosts.actions.rename")}
                   className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
@@ -277,16 +298,28 @@ export default function MediaHostCard({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] tabular-nums text-muted-foreground">
-              {displaySelection.length} / {host.displays.length} {t("mediaHosts.selectedCount")}
+              {displaySelection.length} / {host.displays.length}{" "}
+              {t("mediaHosts.selectedCount")}
             </span>
             <Button
               size="sm"
               variant="outline"
               onClick={() => void loadDisplayPreviews()}
-              disabled={loadingPreviews || disabled || host.status.toLowerCase() !== "online" || host.displays.length === 0}
+              disabled={
+                loadingPreviews ||
+                disabled ||
+                host.status.toLowerCase() !== "online" ||
+                host.displays.length === 0
+              }
             >
-              {loadingPreviews ? <RefreshCw className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
-              {previewsOpen ? t("mediaHosts.refreshPreviews") : t("mediaHosts.loadPreviews")}
+              {loadingPreviews ? (
+                <RefreshCw className="size-3.5 animate-spin" />
+              ) : (
+                <Camera className="size-3.5" />
+              )}
+              {previewsOpen
+                ? t("mediaHosts.refreshPreviews")
+                : t("mediaHosts.loadPreviews")}
             </Button>
           </div>
         </div>
@@ -302,7 +335,11 @@ export default function MediaHostCard({
                 display={display}
                 selected={displaySelection.includes(display.displayKey)}
                 onSelectedChange={toggleDisplay}
-                disabled={disabled || host.status.toLowerCase() !== "online" || savingDisplays}
+                disabled={
+                  disabled ||
+                  host.status.toLowerCase() !== "online" ||
+                  savingDisplays
+                }
                 previewUrl={displayPreviews[display.displayKey]?.url}
                 previewError={displayPreviews[display.displayKey]?.error}
               />
@@ -310,7 +347,9 @@ export default function MediaHostCard({
           </div>
         )}
         {(displayError || previewError) && (
-          <p className="mt-2 text-xs text-destructive">{displayError || previewError}</p>
+          <p className="mt-2 text-xs text-destructive">
+            {displayError || previewError}
+          </p>
         )}
         {host.displays.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -320,13 +359,20 @@ export default function MediaHostCard({
             <Button
               size="sm"
               onClick={() => void saveDisplaySelection()}
-              disabled={!selectionChanged || savingDisplays || disabled || host.status.toLowerCase() !== "online"}
+              disabled={
+                !selectionChanged ||
+                savingDisplays ||
+                disabled ||
+                host.status.toLowerCase() !== "online"
+              }
             >
-              {savingDisplays ? t("mediaHosts.savingSelection") : t("mediaHosts.saveSelection")}
+              {savingDisplays
+                ? t("mediaHosts.savingSelection")
+                : t("mediaHosts.saveSelection")}
             </Button>
           </div>
         )}
       </div>
     </section>
-  )
+  );
 }

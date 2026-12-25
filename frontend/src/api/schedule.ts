@@ -1,29 +1,29 @@
-import { apiRequest } from "@/api/client"
-import type { ScheduleFormData, ScheduleItem } from "@/types"
+import { apiRequest } from "@/api/client";
+import type { ScheduleFormData, ScheduleItem } from "@/types";
 
 interface BackendSchedule {
-  id: number
-  time: string
-  scenarioId: string
-  scenarioName: string
-  days: ScheduleItem["days"]
-  repeat: ScheduleItem["repeat"]
-  enabled: boolean
-  status: ScheduleItem["status"]
-  executionDate: string | null
-  lastTriggeredAt: string | null
-  lastExecutionStatus: string | null
-  createdAt: string
-  updatedAt: string
+  id: number;
+  time: string;
+  scenarioId: string;
+  scenarioName: string;
+  days: ScheduleItem["days"];
+  repeat: ScheduleItem["repeat"];
+  enabled: boolean;
+  status: ScheduleItem["status"];
+  executionDate: string | null;
+  lastTriggeredAt: string | null;
+  lastExecutionStatus: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface SchedulePayload {
-  time: string
-  scenarioId: string
-  days: ScheduleItem["days"]
-  repeat: ScheduleItem["repeat"]
-  enabled: boolean
-  executionDate: string | null
+  time: string;
+  scenarioId: string;
+  days: ScheduleItem["days"];
+  repeat: ScheduleItem["repeat"];
+  enabled: boolean;
+  executionDate: string | null;
 }
 
 function toItem(schedule: BackendSchedule): ScheduleItem {
@@ -40,7 +40,7 @@ function toItem(schedule: BackendSchedule): ScheduleItem {
     lastExecutionStatus: schedule.lastExecutionStatus,
     nextRun: "—",
     status: schedule.status,
-  }
+  };
 }
 
 function toPayload(data: ScheduleFormData): SchedulePayload {
@@ -51,31 +51,31 @@ function toPayload(data: ScheduleFormData): SchedulePayload {
     repeat: data.repeat,
     enabled: data.enabled,
     executionDate: data.repeat === "once" ? data.executionDate : null,
-  }
+  };
 }
 
 export const scheduleApi = {
   async getAll(): Promise<ScheduleItem[]> {
-    const schedules = await apiRequest<BackendSchedule[]>("/api/schedules")
-    return schedules.map(toItem)
+    const schedules = await apiRequest<BackendSchedule[]>("/api/schedules");
+    return schedules.map(toItem);
   },
 
   async create(data: ScheduleFormData): Promise<ScheduleItem> {
     const schedule = await apiRequest<BackendSchedule>("/api/schedules", {
       method: "POST",
       body: JSON.stringify(toPayload(data)),
-    })
+    });
 
-    return toItem(schedule)
+    return toItem(schedule);
   },
 
   async update(id: number, data: ScheduleFormData): Promise<ScheduleItem> {
     const schedule = await apiRequest<BackendSchedule>(`/api/schedules/${id}`, {
       method: "PUT",
       body: JSON.stringify(toPayload(data)),
-    })
+    });
 
-    return toItem(schedule)
+    return toItem(schedule);
   },
 
   async toggle(id: number, enabled: boolean): Promise<ScheduleItem> {
@@ -85,14 +85,14 @@ export const scheduleApi = {
         method: "PATCH",
         body: JSON.stringify({ enabled }),
       },
-    )
+    );
 
-    return toItem(schedule)
+    return toItem(schedule);
   },
 
   async delete(id: number): Promise<void> {
     await apiRequest<void>(`/api/schedules/${id}`, {
       method: "DELETE",
-    })
+    });
   },
-}
+};

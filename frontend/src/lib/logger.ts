@@ -1,62 +1,62 @@
-import type { LogEntry, LogLevel, LogSource } from "@/types"
-import { formatTime as formatLocalizedTime, t } from "@/i18n"
+import type { LogEntry, LogLevel, LogSource } from "@/types";
+import { formatTime as formatLocalizedTime, t } from "@/i18n";
 
-const STORAGE_KEY = "audexa.frontend.logs.v1"
-const SETTINGS_STORAGE_KEY = "audexa.frontend.logging.settings.v1"
+const STORAGE_KEY = "audexa.frontend.logs.v1";
+const SETTINGS_STORAGE_KEY = "audexa.frontend.logging.settings.v1";
 
-const LOG_RETENTION_DAYS = 7
-const MAX_LOGS = 2000
-const MAX_LOG_STORAGE_BYTES = 2 * 1024 * 1024
-const MAX_CONTEXT_CHARS = 12_000
-const LOG_EMIT_DELAY_MS = 100
-const LOG_PERSIST_DELAY_MS = 750
-const LOG_RETENTION_MS = LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000
+const LOG_RETENTION_DAYS = 7;
+const MAX_LOGS = 2000;
+const MAX_LOG_STORAGE_BYTES = 2 * 1024 * 1024;
+const MAX_CONTEXT_CHARS = 12_000;
+const LOG_EMIT_DELAY_MS = 100;
+const LOG_PERSIST_DELAY_MS = 750;
+const LOG_RETENTION_MS = LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
-type LogContext = Record<string, unknown>
+type LogContext = Record<string, unknown>;
 
 type LogInput = {
-  level: LogLevel
-  source: LogSource
-  event: string
-  message: string
-  context?: LogContext
-}
+  level: LogLevel;
+  source: LogSource;
+  event: string;
+  message: string;
+  context?: LogContext;
+};
 
 export interface LoggingSettings {
-  level: LogLevel
+  level: LogLevel;
 }
 
 export type LogStorageInfo = {
-  type: "localStorage"
-  label: string
-  description: string
-}
+  type: "localStorage";
+  label: string;
+  description: string;
+};
 
 const DEFAULT_LOGGING_SETTINGS: LoggingSettings = {
   level: "INFO",
-}
+};
 
 const LOG_LEVEL_PRIORITY: Record<LogLevel, number> = {
   DEBUG: 0,
   INFO: 1,
   WARNING: 2,
   ERROR: 3,
-}
+};
 
-let loggingSettings = loadLoggingSettings()
-let entries: LogEntry[] = loadLogs()
+let loggingSettings = loadLoggingSettings();
+let entries: LogEntry[] = loadLogs();
 let entriesSize = entries.reduce(
   (total, entry) => total + estimateEntryBytes(entry),
   0,
-)
-let pendingEntries: LogEntry[] = []
-let pendingEntriesSize = 0
-let emitTimer: ReturnType<typeof setTimeout> | undefined
-let persistTimer: ReturnType<typeof setTimeout> | undefined
-const loadedEntryCount = entries.length
+);
+let pendingEntries: LogEntry[] = [];
+let pendingEntriesSize = 0;
+let emitTimer: ReturnType<typeof setTimeout> | undefined;
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+const loadedEntryCount = entries.length;
 
-const listeners = new Set<() => void>()
-const settingsListeners = new Set<() => void>()
+const listeners = new Set<() => void>();
+const settingsListeners = new Set<() => void>();
 
 function isLogLevel(value: unknown): value is LogLevel {
   return (
@@ -64,91 +64,91 @@ function isLogLevel(value: unknown): value is LogLevel {
     value === "INFO" ||
     value === "WARNING" ||
     value === "ERROR"
-  )
+  );
 }
 
 function loadLoggingSettings(): LoggingSettings {
   if (typeof window === "undefined") {
-    return DEFAULT_LOGGING_SETTINGS
+    return DEFAULT_LOGGING_SETTINGS;
   }
 
   try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
 
     if (!raw) {
-      return DEFAULT_LOGGING_SETTINGS
+      return DEFAULT_LOGGING_SETTINGS;
     }
 
-    const parsed = JSON.parse(raw)
+    const parsed = JSON.parse(raw);
 
     if (parsed && typeof parsed === "object" && isLogLevel(parsed.level)) {
       return {
         level: parsed.level,
-      }
+      };
     }
   } catch {
     // Fall back to defaults.
   }
 
-  return DEFAULT_LOGGING_SETTINGS
+  return DEFAULT_LOGGING_SETTINGS;
 }
 
 function persistLoggingSettings() {
   if (typeof window === "undefined") {
-    return
+    return;
   }
 
   try {
     window.localStorage.setItem(
       SETTINGS_STORAGE_KEY,
       JSON.stringify(loggingSettings),
-    )
+    );
   } catch {
     // Logging settings must never break the application.
   }
 }
 
 function emitSettings() {
-  settingsListeners.forEach((listener) => listener())
+  settingsListeners.forEach((listener) => listener());
 }
 
 export function getLoggingSettings(): LoggingSettings {
-  return loggingSettings
+  return loggingSettings;
 }
 
 export function setLoggingLevel(level: LogLevel) {
   if (loggingSettings.level === level) {
-    return
+    return;
   }
 
   loggingSettings = {
     ...loggingSettings,
     level,
-  }
+  };
 
-  persistLoggingSettings()
-  emitSettings()
+  persistLoggingSettings();
+  emitSettings();
 }
 
 export function subscribeLoggingSettings(listener: () => void) {
-  settingsListeners.add(listener)
+  settingsListeners.add(listener);
 
   const handleStorage = (event: StorageEvent) => {
     if (event.key !== SETTINGS_STORAGE_KEY) {
-      return
+      return;
     }
 
-    loggingSettings = loadLoggingSettings()
-    listener()
-  }
+    loggingSettings = loadLoggingSettings();
+    listener();
+  };
 
-  window.addEventListener("storage", handleStorage)
+  window.addEventListener("storage", handleStorage);
 
   return () => {
-    settingsListeners.delete(listener)
+    settingsListeners.delete(listener);
 
-    window.removeEventListener("storage", handleStorage)
-  }
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 /**
@@ -160,43 +160,43 @@ export function getLogStorageInfo(): LogStorageInfo {
     type: "localStorage",
     label: t("settings.logging.storage.localStorage"),
     description: t("settings.logging.storage.localStorageDescription"),
-  }
+  };
 }
 
 function shouldWrite(level: LogLevel) {
-  return LOG_LEVEL_PRIORITY[level] >= LOG_LEVEL_PRIORITY[loggingSettings.level]
+  return LOG_LEVEL_PRIORITY[level] >= LOG_LEVEL_PRIORITY[loggingSettings.level];
 }
 
 function loadLogs(): LogEntry[] {
   if (typeof window === "undefined") {
-    return []
+    return [];
   }
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(STORAGE_KEY);
 
     if (!raw) {
-      return []
+      return [];
     }
 
-    const parsed = JSON.parse(raw)
+    const parsed = JSON.parse(raw);
 
     if (!Array.isArray(parsed)) {
-      return []
+      return [];
     }
 
-    return cleanupLogs(parsed.filter(isLogEntry))
+    return cleanupLogs(parsed.filter(isLogEntry));
   } catch {
-    return []
+    return [];
   }
 }
 
 function isLogEntry(value: unknown): value is LogEntry {
   if (!value || typeof value !== "object") {
-    return false
+    return false;
   }
 
-  const entry = value as Partial<LogEntry>
+  const entry = value as Partial<LogEntry>;
 
   return (
     typeof entry.id === "string" &&
@@ -206,33 +206,33 @@ function isLogEntry(value: unknown): value is LogEntry {
     typeof entry.source === "string" &&
     typeof entry.event === "string" &&
     typeof entry.message === "string"
-  )
+  );
 }
 
 function cleanupLogs(logs: LogEntry[]): LogEntry[] {
-  const cutoff = Date.now() - LOG_RETENTION_MS
+  const cutoff = Date.now() - LOG_RETENTION_MS;
 
   return logs
     .filter((entry) => {
-      const timestamp = Date.parse(entry.timestamp)
+      const timestamp = Date.parse(entry.timestamp);
 
       if (Number.isNaN(timestamp)) {
-        return false
+        return false;
       }
 
-      return timestamp >= cutoff
+      return timestamp >= cutoff;
     })
     .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
-    .slice(-MAX_LOGS)
+    .slice(-MAX_LOGS);
 }
 
 function persist() {
   if (typeof window === "undefined") {
-    return
+    return;
   }
 
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
   } catch {
     // Logging must never break the application
     // if localStorage is unavailable.
@@ -241,114 +241,114 @@ function persist() {
 
 function persistNow() {
   if (persistTimer !== undefined) {
-    clearTimeout(persistTimer)
-    persistTimer = undefined
+    clearTimeout(persistTimer);
+    persistTimer = undefined;
   }
-  persist()
+  persist();
 }
 
 function emit() {
-  listeners.forEach((listener) => listener())
+  listeners.forEach((listener) => listener());
 }
 
 function estimateEntryBytes(entry: LogEntry) {
-  return JSON.stringify(entry).length * 2
+  return JSON.stringify(entry).length * 2;
 }
 
 function trimEntries() {
-  const cutoff = Date.now() - LOG_RETENTION_MS
-  let firstRetainedIndex = 0
+  const cutoff = Date.now() - LOG_RETENTION_MS;
+  let firstRetainedIndex = 0;
 
   while (firstRetainedIndex < entries.length) {
-    const timestamp = Date.parse(entries[firstRetainedIndex].timestamp)
-    const expired = Number.isNaN(timestamp) || timestamp < cutoff
+    const timestamp = Date.parse(entries[firstRetainedIndex].timestamp);
+    const expired = Number.isNaN(timestamp) || timestamp < cutoff;
 
     if (
       !expired &&
       entries.length - firstRetainedIndex <= MAX_LOGS &&
       entriesSize <= MAX_LOG_STORAGE_BYTES
     ) {
-      break
+      break;
     }
 
-    entriesSize -= estimateEntryBytes(entries[firstRetainedIndex])
-    firstRetainedIndex += 1
+    entriesSize -= estimateEntryBytes(entries[firstRetainedIndex]);
+    firstRetainedIndex += 1;
   }
 
   if (firstRetainedIndex > 0) {
-    entries = entries.slice(firstRetainedIndex)
+    entries = entries.slice(firstRetainedIndex);
   }
 }
 
-trimEntries()
+trimEntries();
 if (entries.length !== loadedEntryCount) {
-  persist()
+  persist();
 }
 
 function flushPendingEntries() {
   if (emitTimer !== undefined) {
-    clearTimeout(emitTimer)
-    emitTimer = undefined
+    clearTimeout(emitTimer);
+    emitTimer = undefined;
   }
 
   if (pendingEntries.length === 0) {
-    return
+    return;
   }
 
-  entries = entries.concat(pendingEntries)
-  entriesSize += pendingEntriesSize
-  pendingEntries = []
-  pendingEntriesSize = 0
-  trimEntries()
-  emit()
+  entries = entries.concat(pendingEntries);
+  entriesSize += pendingEntriesSize;
+  pendingEntries = [];
+  pendingEntriesSize = 0;
+  trimEntries();
+  emit();
 
   if (persistTimer === undefined) {
     persistTimer = setTimeout(() => {
-      persistTimer = undefined
-      persist()
-    }, LOG_PERSIST_DELAY_MS)
+      persistTimer = undefined;
+      persist();
+    }, LOG_PERSIST_DELAY_MS);
   }
 }
 
 function scheduleLogFlush() {
   if (emitTimer === undefined) {
-    emitTimer = setTimeout(flushPendingEntries, LOG_EMIT_DELAY_MS)
+    emitTimer = setTimeout(flushPendingEntries, LOG_EMIT_DELAY_MS);
   }
 }
 
 function flushLogs() {
-  flushPendingEntries()
-  persistNow()
+  flushPendingEntries();
+  persistNow();
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", flushLogs)
+  window.addEventListener("pagehide", flushLogs);
 }
 
 function formatTime(timestamp: Date) {
-  return formatLocalizedTime(timestamp)
+  return formatLocalizedTime(timestamp);
 }
 
 function sanitizeContext(context?: LogContext) {
   if (!context) {
-    return undefined
+    return undefined;
   }
 
   try {
-    const serialized = JSON.stringify(context)
+    const serialized = JSON.stringify(context);
 
     if (serialized.length <= MAX_CONTEXT_CHARS) {
-      return context
+      return context;
     }
 
     return {
       truncated: true,
       preview: serialized.slice(0, MAX_CONTEXT_CHARS),
-    }
+    };
   } catch {
     return {
       serializationError: t("logs.messages.contextSerializationError"),
-    }
+    };
   }
 }
 
@@ -363,10 +363,10 @@ function write(input: LogInput) {
    */
 
   if (!shouldWrite(input.level)) {
-    return undefined
+    return undefined;
   }
 
-  const now = new Date()
+  const now = new Date();
 
   const entry: LogEntry = {
     id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -384,13 +384,13 @@ function write(input: LogInput) {
     message: input.message,
 
     context: sanitizeContext(input.context),
-  }
+  };
 
-  pendingEntries.push(entry)
-  pendingEntriesSize += estimateEntryBytes(entry)
-  scheduleLogFlush()
+  pendingEntries.push(entry);
+  pendingEntriesSize += estimateEntryBytes(entry);
+  scheduleLogFlush();
 
-  return entry
+  return entry;
 }
 
 export const logger = {
@@ -406,7 +406,7 @@ export const logger = {
       event,
       message,
       context,
-    })
+    });
   },
 
   info(
@@ -421,7 +421,7 @@ export const logger = {
       event,
       message,
       context,
-    })
+    });
   },
 
   warn(
@@ -436,7 +436,7 @@ export const logger = {
       event,
       message,
       context,
-    })
+    });
   },
 
   error(
@@ -451,73 +451,73 @@ export const logger = {
       event,
       message,
       context,
-    })
+    });
   },
-}
+};
 
 export function getLogs() {
-  return entries
+  return entries;
 }
 
 export function clearLogs() {
-  pendingEntries = []
-  pendingEntriesSize = 0
+  pendingEntries = [];
+  pendingEntriesSize = 0;
 
   if (emitTimer !== undefined) {
-    clearTimeout(emitTimer)
-    emitTimer = undefined
+    clearTimeout(emitTimer);
+    emitTimer = undefined;
   }
 
-  entries = []
-  entriesSize = 0
+  entries = [];
+  entriesSize = 0;
 
-  persistNow()
-  emit()
+  persistNow();
+  emit();
 }
 
 export function removeLog(id: string) {
-  flushPendingEntries()
-  entries = entries.filter((entry) => entry.id !== id)
+  flushPendingEntries();
+  entries = entries.filter((entry) => entry.id !== id);
   entriesSize = entries.reduce(
     (total, entry) => total + estimateEntryBytes(entry),
     0,
-  )
+  );
 
-  persistNow()
-  emit()
+  persistNow();
+  emit();
 }
 
 export function subscribeLogs(listener: () => void) {
-  listeners.add(listener)
+  listeners.add(listener);
 
   const handleStorage = (event: StorageEvent) => {
     if (event.key !== STORAGE_KEY) {
-      return
+      return;
     }
 
-    entries = loadLogs()
+    entries = loadLogs();
     entriesSize = entries.reduce(
       (total, entry) => total + estimateEntryBytes(entry),
       0,
-    )
+    );
 
-    listener()
-  }
+    listener();
+  };
 
-  window.addEventListener("storage", handleStorage)
+  window.addEventListener("storage", handleStorage);
 
   return () => {
-    listeners.delete(listener)
+    listeners.delete(listener);
 
-    window.removeEventListener("storage", handleStorage)
-  }
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 export function exportLogs(format: "json" | "csv" | "txt" = "json") {
-  const logs = pendingEntries.length ? entries.concat(pendingEntries) : entries
+  const logs = pendingEntries.length ? entries.concat(pendingEntries) : entries;
 
   if (format === "json") {
-    return JSON.stringify(logs, null, 2)
+    return JSON.stringify(logs, null, 2);
   }
 
   if (format === "txt") {
@@ -526,10 +526,10 @@ export function exportLogs(format: "json" | "csv" | "txt" = "json") {
         (entry) =>
           `${entry.timestamp} [${entry.level}] [${entry.source}] ${entry.event}: ${entry.message}`,
       )
-      .join("\n")
+      .join("\n");
   }
 
-  const header = "timestamp,time,level,source,event,message"
+  const header = "timestamp,time,level,source,event,message";
 
   const rows = logs.map((entry) =>
     [
@@ -542,11 +542,11 @@ export function exportLogs(format: "json" | "csv" | "txt" = "json") {
     ]
       .map(csvEscape)
       .join(","),
-  )
+  );
 
-  return [header, ...rows].join("\n")
+  return [header, ...rows].join("\n");
 }
 
 function csvEscape(value: string) {
-  return `"${value.replace(/"/g, '""')}"`
+  return `"${value.replace(/"/g, '""')}"`;
 }

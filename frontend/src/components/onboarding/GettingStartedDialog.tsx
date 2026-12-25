@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState } from "react";
 import {
   CalendarClock,
   Check,
@@ -11,9 +11,9 @@ import {
   ListOrdered,
   Music2,
   Workflow,
-} from "lucide-react"
+} from "lucide-react";
 
-import { t } from "@/i18n"
+import { t } from "@/i18n";
 import {
   Dialog,
   DialogContent,
@@ -21,20 +21,20 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
-import welcomeImage from "@/assets/images/onboarding/welcome.jpg"
-import roomsImage from "@/assets/images/onboarding/rooms.jpg"
-import audioImage from "@/assets/images/onboarding/audio.jpg"
-import scenariosImage from "@/assets/images/onboarding/scenarios.jpg"
-import scenarioStepsImage from "@/assets/images/onboarding/scenario-steps.jpg"
-import scheduleImage from "@/assets/images/onboarding/schedule.jpg"
-import dashboardImage from "@/assets/images/onboarding/dashboard.jpg"
+import welcomeImage from "@/assets/images/onboarding/welcome.jpg";
+import roomsImage from "@/assets/images/onboarding/rooms.jpg";
+import audioImage from "@/assets/images/onboarding/audio.jpg";
+import scenariosImage from "@/assets/images/onboarding/scenarios.jpg";
+import scenarioStepsImage from "@/assets/images/onboarding/scenario-steps.jpg";
+import scheduleImage from "@/assets/images/onboarding/schedule.jpg";
+import dashboardImage from "@/assets/images/onboarding/dashboard.jpg";
 
 interface Props {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 const steps = [
@@ -45,27 +45,30 @@ const steps = [
   { key: "scenarioSteps", icon: ListOrdered, imagePath: scenarioStepsImage },
   { key: "schedule", icon: CalendarClock, imagePath: scheduleImage },
   { key: "dashboard", icon: Home, imagePath: dashboardImage },
-] as const
+] as const;
 
 export default function GettingStartedDialog({ open, onOpenChange }: Props) {
-  const [index, setIndex] = useState(0)
-  const current = steps[index]
-  const Icon = current.icon
+  const [index, setIndex] = useState(0);
+  const current = steps[index];
+  const Icon = current.icon;
   const close = () => {
-    setIndex(0)
-    onOpenChange(false)
-  }
+    setIndex(0);
+    onOpenChange(false);
+  };
 
   const next = () => {
     if (index === steps.length - 1) {
-      close()
-      return
+      close();
+      return;
     }
-    setIndex((value) => Math.min(steps.length - 1, value + 1))
-  }
+    setIndex((value) => Math.min(steps.length - 1, value + 1));
+  };
 
   return (
-    <Dialog open={open} onOpenChange={(value) => value ? onOpenChange(true) : close()}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => (value ? onOpenChange(true) : close())}
+    >
       <DialogContent
         showCloseButton={false}
         className="flex h-[600px] max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl flex-col gap-0 overflow-hidden p-0"
@@ -76,7 +79,10 @@ export default function GettingStartedDialog({ open, onOpenChange }: Props) {
               AUDEXA · QUICK START
             </span>
             <span className="text-xs tabular-nums text-muted-foreground">
-              {t("onboarding.stepOf", { current: index + 1, total: steps.length })}
+              {t("onboarding.stepOf", {
+                current: index + 1,
+                total: steps.length,
+              })}
             </span>
           </div>
 
@@ -138,7 +144,9 @@ export default function GettingStartedDialog({ open, onOpenChange }: Props) {
               {t("onboarding.previous")}
             </Button>
             <Button onClick={next}>
-              {index === steps.length - 1 ? t("onboarding.finish") : t("onboarding.next")}
+              {index === steps.length - 1
+                ? t("onboarding.finish")
+                : t("onboarding.next")}
               {index === steps.length - 1 ? (
                 <Check className="ml-1 size-4" />
               ) : (
@@ -149,5 +157,5 @@ export default function GettingStartedDialog({ open, onOpenChange }: Props) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

@@ -1,38 +1,35 @@
-import { useMemo, useState } from "react"
-import { Link2, Monitor } from "lucide-react"
+import { useMemo, useState } from "react";
+import { Link2, Monitor } from "lucide-react";
 
-import Header from "@/components/Header"
-import MediaHostCard from "@/components/media-hosts/MediaHostCard"
-import MediaHostsToolbar from "@/components/media-hosts/MediaHostsToolbar"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import Header from "@/components/Header";
+import MediaHostCard from "@/components/media-hosts/MediaHostCard";
+import MediaHostsToolbar from "@/components/media-hosts/MediaHostsToolbar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
-import { useMediaHostMutations } from "@/hooks/useMediaHostMutations"
-import { useMediaHostPairing } from "@/hooks/useMediaHostPairing"
-import { useMediaHosts } from "@/hooks/useMediaHosts"
-import { t } from "@/i18n"
-import { filterMediaHosts, getMediaHostSummary } from "@/lib/mediaHosts"
-import BackendStatusBanner from "@/components/BackendStatusBanner"
-import { BackendConnectionState } from "@/api/client"
+} from "@/components/ui/tooltip";
+import { useMediaHostMutations } from "@/hooks/useMediaHostMutations";
+import { useMediaHostPairing } from "@/hooks/useMediaHostPairing";
+import { useMediaHosts } from "@/hooks/useMediaHosts";
+import { t } from "@/i18n";
+import { filterMediaHosts, getMediaHostSummary } from "@/lib/mediaHosts";
+import BackendStatusBanner from "@/components/BackendStatusBanner";
+import { BackendConnectionState } from "@/api/client";
 
 interface Props {
-  connectionState: BackendConnectionState
-  onRetry?: () => void
+  connectionState: BackendConnectionState;
+  onRetry?: () => void;
 }
 
-export default function MediaHosts({
-  connectionState, 
-  onRetry, 
-}: Props) {
-  const [search, setSearch] = useState("")
-  const { data = [], isLoading, isFetching, error, refetch } = useMediaHosts()
-  const backendUnavailable = connectionState !== "online"
-  const controlsBlocked = backendUnavailable
+export default function MediaHosts({ connectionState, onRetry }: Props) {
+  const [search, setSearch] = useState("");
+  const { data = [], isLoading, isFetching, error, refetch } = useMediaHosts();
+  const backendUnavailable = connectionState !== "online";
+  const controlsBlocked = backendUnavailable;
   const {
     showPairingForm,
     pairingName,
@@ -45,15 +42,17 @@ export default function MediaHosts({
     createPairing,
     togglePairingForm,
     closePairing,
-  } = useMediaHostPairing()
-  const { renameHost, revokeHost, deleteHost, updateDisplaySelection, isHostBusy } =
-    useMediaHostMutations()
+  } = useMediaHostPairing();
+  const {
+    renameHost,
+    revokeHost,
+    deleteHost,
+    updateDisplaySelection,
+    isHostBusy,
+  } = useMediaHostMutations();
 
-  const hosts = useMemo(
-    () => filterMediaHosts(data, search),
-    [data, search],
-  )
-  const summary = getMediaHostSummary(data)
+  const hosts = useMemo(() => filterMediaHosts(data, search), [data, search]);
+  const summary = getMediaHostSummary(data);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -64,7 +63,9 @@ export default function MediaHosts({
 
       <BackendStatusBanner
         connectionState={connectionState}
-        onRetry={() => { void onRetry?.() }}
+        onRetry={() => {
+          void onRetry?.();
+        }}
       />
 
       <main className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 lg:p-5">
@@ -77,10 +78,7 @@ export default function MediaHosts({
               {t("mediaHosts.pairing.description")}
             </p>
           </div>
-          <Button
-            onClick={togglePairingForm}
-            disabled={controlsBlocked}
-          >
+          <Button onClick={togglePairingForm} disabled={controlsBlocked}>
             <Link2 className="size-3.5" />
             {t("mediaHosts.pairing.addAgent")}
           </Button>
@@ -89,8 +87,8 @@ export default function MediaHosts({
         {showPairingForm && !controlsBlocked && (
           <form
             onSubmit={(event) => {
-              event.preventDefault()
-              void createPairing()
+              event.preventDefault();
+              void createPairing();
             }}
             className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           >
@@ -172,7 +170,11 @@ export default function MediaHosts({
               </p>
             </div>
 
-            <Button variant="outline" onClick={closePairing} disabled={controlsBlocked}>
+            <Button
+              variant="outline"
+              onClick={closePairing}
+              disabled={controlsBlocked}
+            >
               {t("mediaHosts.pairing.close")}
             </Button>
           </div>
@@ -219,7 +221,9 @@ export default function MediaHosts({
         ) : error ? (
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
             <p className="text-sm font-medium">{t("mediaHosts.loadError")}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{error.message}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {error.message}
+            </p>
             <button
               type="button"
               onClick={() => void refetch()}
@@ -232,9 +236,7 @@ export default function MediaHosts({
           <div className="rounded-xl border border-dashed p-10 text-center">
             <Monitor className="mx-auto size-8 text-muted-foreground" />
             <p className="mt-3 text-sm font-medium">
-              {search
-                ? t("mediaHosts.noSearchResults")
-                : t("mediaHosts.empty")}
+              {search ? t("mediaHosts.noSearchResults") : t("mediaHosts.empty")}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {t("mediaHosts.emptyDescription")}
@@ -258,5 +260,5 @@ export default function MediaHosts({
         )}
       </main>
     </div>
-  )
+  );
 }

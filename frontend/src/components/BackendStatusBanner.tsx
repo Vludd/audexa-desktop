@@ -1,20 +1,20 @@
-import type { BackendConnectionState } from "@/api/client"
-import { t } from "@/i18n"
-import { AlertTriangle, RotateCcw, WifiOff } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import type { BackendConnectionState } from "@/api/client";
+import { t } from "@/i18n";
+import { AlertTriangle, RotateCcw, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface Props {
-  connectionState: BackendConnectionState
-  onRetry: () => void
+  connectionState: BackendConnectionState;
+  onRetry: () => void;
 }
 
 export default function BackendStatusBanner({
   connectionState,
   onRetry,
 }: Props) {
-  if (connectionState === "online") return null
+  if (connectionState === "online") return null;
 
-  const isOffline = connectionState === "offline"
+  const isOffline = connectionState === "offline";
 
   return (
     <div
@@ -53,9 +53,7 @@ export default function BackendStatusBanner({
           >
             <span
               className={`size-1.5 rounded-full ${
-                isOffline
-                  ? "bg-destructive"
-                  : "animate-pulse bg-amber-500"
+                isOffline ? "bg-destructive" : "animate-pulse bg-amber-500"
               }`}
             />
             {isOffline ? t("common.offline") : t("common.backendReconnecting")}
@@ -76,11 +74,9 @@ export default function BackendStatusBanner({
         className="h-8 shrink-0 gap-2 px-2.5 text-xs sm:px-3"
       >
         <RotateCcw className="size-3.5" />
-        <span className="hidden sm:inline">
-          {t("common.retryLoading")}
-        </span>
+        <span className="hidden sm:inline">{t("common.retryLoading")}</span>
         <span className="sm:hidden">Retry</span>
       </Button>
     </div>
-  )
+  );
 }

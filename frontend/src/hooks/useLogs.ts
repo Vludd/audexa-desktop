@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import {
   clearLogs as clearStoredLogs,
@@ -6,65 +12,69 @@ import {
   logger,
   removeLog as removeStoredLog,
   subscribeLogs,
-} from "@/lib/logger"
-import { apiRequest } from "@/api/client"
-import type { LogEntry } from "@/types"
+} from "@/lib/logger";
+import { apiRequest } from "@/api/client";
+import type { LogEntry } from "@/types";
 
 export function useLogs() {
-  const localLogs = useSyncExternalStore(subscribeLogs, getLogs, getLogs)
-  const [backendLogs, setBackendLogs] = useState<LogEntry[]>([])
+  const localLogs = useSyncExternalStore(subscribeLogs, getLogs, getLogs);
+  const [backendLogs, setBackendLogs] = useState<LogEntry[]>([]);
 
   useEffect(() => {
-    let disposed = false
-    let requestInFlight = false
+    let disposed = false;
+    let requestInFlight = false;
 
     const refreshBackendLogs = async () => {
-      if (requestInFlight) return
-      requestInFlight = true
+      if (requestInFlight) return;
+      requestInFlight = true;
       try {
-        const records = await apiRequest<LogEntry[]>("/api/logs?limit=1000")
-        if (!disposed) setBackendLogs(records)
+        const records = await apiRequest<LogEntry[]>("/api/logs?limit=1000");
+        if (!disposed) setBackendLogs(records);
       } catch {
         // apiRequest already records connection/HTTP failures in the frontend log.
       } finally {
-        requestInFlight = false
+        requestInFlight = false;
       }
-    }
+    };
 
-    void refreshBackendLogs()
-    const interval = window.setInterval(() => void refreshBackendLogs(), 5000)
+    void refreshBackendLogs();
+    const interval = window.setInterval(() => void refreshBackendLogs(), 5000);
     return () => {
-      disposed = true
-      window.clearInterval(interval)
-    }
-  }, [])
+      disposed = true;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const logs = useMemo(() => {
-    const merged = new Map<string, LogEntry>()
-    for (const entry of backendLogs) merged.set(`backend:${entry.id}`, entry)
-    for (const entry of localLogs) merged.set(`frontend:${entry.id}`, entry)
+    const merged = new Map<string, LogEntry>();
+    for (const entry of backendLogs) merged.set(`backend:${entry.id}`, entry);
+    for (const entry of localLogs) merged.set(`frontend:${entry.id}`, entry);
     return [...merged.values()].sort(
       (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp),
-    )
-  }, [backendLogs, localLogs])
+    );
+  }, [backendLogs, localLogs]);
 
   const addLog = useCallback(
     (...args: Parameters<typeof logger.info>) => logger.info(...args),
     [],
-  )
+  );
 
   const removeLog = useCallback((id: string) => {
-    removeStoredLog(id)
-  }, [])
+    removeStoredLog(id);
+  }, []);
 
   const clearLogs = useCallback(() => {
-    clearStoredLogs()
+    clearStoredLogs();
     void apiRequest<void>("/api/logs", { method: "DELETE" })
       .then(() => setBackendLogs([]))
       .catch(() => {
-        logger.warn("API", "logs.backend_clear_failed", "Не удалось очистить журнал Backend")
-      })
-  }, [])
+        logger.warn(
+          "API",
+          "logs.backend_clear_failed",
+          "Не удалось очистить журнал Backend",
+        );
+      });
+  }, []);
 
-  return { logs, addLog, removeLog, clearLogs }
+  return { logs, addLog, removeLog, clearLogs };
 }

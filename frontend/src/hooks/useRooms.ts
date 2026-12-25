@@ -1,41 +1,34 @@
-import { useCallback } from "react"
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { useCallback } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { roomsApi } from "@/api/rooms"
-import type {
-  Room,
-  RoomOperation,
-} from "@/types"
+import { roomsApi } from "@/api/rooms";
+import type { Room, RoomOperation } from "@/types";
 
-import { toast } from "@/lib/toast"
-import { t } from "@/i18n"
-import { playbackApi } from "@/api/playback"
+import { toast } from "@/lib/toast";
+import { t } from "@/i18n";
+import { playbackApi } from "@/api/playback";
 
-const ROOMS_QUERY_KEY = ["rooms"] as const
+const ROOMS_QUERY_KEY = ["rooms"] as const;
 
 export interface RoomInput {
-  name: string
-  volume: number
+  name: string;
+  volume: number;
 }
 
 interface VolumeUpdateVariables {
-  id: string
-  volume: number
-  previousVolume: number
+  id: string;
+  volume: number;
+  previousVolume: number;
 }
 
 interface VolumeUpdateContext {
-  previousRooms: Room[]
+  previousRooms: Room[];
 }
 
 export function useRooms() {
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
-  const operations: Record<string, RoomOperation> = {}
+  const operations: Record<string, RoomOperation> = {};
 
   const {
     data: rooms = [],
@@ -46,7 +39,7 @@ export function useRooms() {
   } = useQuery({
     queryKey: ROOMS_QUERY_KEY,
     queryFn: roomsApi.getAll,
-  })
+  });
 
   const createMutation = useMutation({
     mutationFn: (input: RoomInput) =>
@@ -56,41 +49,28 @@ export function useRooms() {
       }),
 
     onSuccess: (createdRoom) => {
-      queryClient.setQueryData<Room[]>(
-        ROOMS_QUERY_KEY,
-        (current = []) => [
-          ...current,
-          createdRoom,
-        ],
-      )
+      queryClient.setQueryData<Room[]>(ROOMS_QUERY_KEY, (current = []) => [
+        ...current,
+        createdRoom,
+      ]);
     },
-  })
+  });
 
   const updateMutation = useMutation({
-    mutationFn: ({
-      id,
-      input,
-    }: {
-      id: string
-      input: RoomInput
-    }) =>
+    mutationFn: ({ id, input }: { id: string; input: RoomInput }) =>
       roomsApi.update(id, {
         name: input.name,
         volume: input.volume,
       }),
 
     onSuccess: (updatedRoom) => {
-      queryClient.setQueryData<Room[]>(
-        ROOMS_QUERY_KEY,
-        (current = []) =>
-          current.map((room) =>
-            room.id === updatedRoom.id
-              ? updatedRoom
-              : room,
-          ),
-      )
+      queryClient.setQueryData<Room[]>(ROOMS_QUERY_KEY, (current = []) =>
+        current.map((room) =>
+          room.id === updatedRoom.id ? updatedRoom : room,
+        ),
+      );
     },
-  })
+  });
 
   /*
    * Volume:
@@ -100,172 +80,124 @@ export function useRooms() {
    * - the backend persists the value and updates the active stream;
    * - the room cache is updated only after the request succeeds.
    */
-  const updateVolumeMutation =
-    useMutation({
-      mutationFn: ({
-        id,
-        volume,
-      }: VolumeUpdateVariables) => playbackApi.setRoomVolume(id, volume),
+  const updateVolumeMutation = useMutation({
+    mutationFn: ({ id, volume }: VolumeUpdateVariables) =>
+      playbackApi.setRoomVolume(id, volume),
 
-      onMutate: async ({
-        id,
-        volume,
-        previousVolume,
-      }) => {
-        await queryClient.cancelQueries({
-          queryKey: ROOMS_QUERY_KEY,
-        })
+    onMutate: async ({ id, volume, previousVolume }) => {
+      await queryClient.cancelQueries({
+        queryKey: ROOMS_QUERY_KEY,
+      });
 
-        const previousRooms =
-          queryClient.getQueryData<Room[]>(
-            ROOMS_QUERY_KEY,
-          ) ?? []
+      const previousRooms =
+        queryClient.getQueryData<Room[]>(ROOMS_QUERY_KEY) ?? [];
 
-        /*
-         * If the slider has already updated the cache,
-         * previousRooms contains the preview value.
-         *
-         * Roll back explicitly using previousVolume,
-         * which is passed from RoomCard.
-         */
+      /*
+       * If the slider has already updated the cache,
+       * previousRooms contains the preview value.
+       *
+       * Roll back explicitly using previousVolume,
+       * which is passed from RoomCard.
+       */
+      queryClient.setQueryData<Room[]>(ROOMS_QUERY_KEY, (current = []) =>
+        current.map((room) =>
+          room.id === id
+            ? {
+                ...room,
+                volume,
+              }
+            : room,
+        ),
+      );
+
+      return {
+        previousRooms: previousRooms.map((room) =>
+          room.id === id
+            ? {
+                ...room,
+                volume: previousVolume,
+              }
+            : room,
+        ),
+      } satisfies VolumeUpdateContext;
+    },
+
+    onSuccess: (_state, variables) => {
+      queryClient.setQueryData<Room[]>(ROOMS_QUERY_KEY, (current = []) =>
+        current.map((room) =>
+          room.id === variables.id
+            ? { ...room, volume: variables.volume }
+            : room,
+        ),
+      );
+    },
+
+    onError: (error, _variables, context) => {
+      if (context) {
         queryClient.setQueryData<Room[]>(
           ROOMS_QUERY_KEY,
-          (current = []) =>
-            current.map((room) =>
-              room.id === id
-                ? {
-                    ...room,
-                    volume,
-                  }
-                : room,
-            ),
-        )
+          context.previousRooms,
+        );
+      }
 
-        return {
-          previousRooms: previousRooms.map(
-            (room) =>
-              room.id === id
-                ? {
-                    ...room,
-                    volume:
-                      previousVolume,
-                  }
-                : room,
-          ),
-        } satisfies VolumeUpdateContext
-      },
-
-      onSuccess: (_state, variables) => {
-        queryClient.setQueryData<Room[]>(
-          ROOMS_QUERY_KEY,
-          (current = []) =>
-            current.map((room) =>
-              room.id === variables.id
-                ? { ...room, volume: variables.volume }
-                : room,
-            ),
-        )
-      },
-
-      onError: (
-        error,
-        _variables,
-        context,
-      ) => {
-        if (context) {
-          queryClient.setQueryData<Room[]>(
-            ROOMS_QUERY_KEY,
-            context.previousRooms,
-          )
-        }
-
-        toast.error(
-          "Не удалось сохранить громкость",
-          {
-            description:
-              error instanceof Error
-                ? error.message
-                : "Неизвестная ошибка.",
-          },
-        )
-      },
-    })
+      toast.error("Не удалось сохранить громкость", {
+        description:
+          error instanceof Error ? error.message : "Неизвестная ошибка.",
+      });
+    },
+  });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) =>
-      roomsApi.delete(id),
+    mutationFn: (id: string) => roomsApi.delete(id),
 
     onSuccess: (_data, deletedId) => {
-      queryClient.setQueryData<Room[]>(
-        ROOMS_QUERY_KEY,
-        (current = []) =>
-          current.filter(
-            (room) =>
-              room.id !== deletedId,
-          ),
-      )
+      queryClient.setQueryData<Room[]>(ROOMS_QUERY_KEY, (current = []) =>
+        current.filter((room) => room.id !== deletedId),
+      );
     },
-  })
+  });
 
   /*
    * Runtime/domain cache update.
    */
   const updateRoom = useCallback(
-    (
-      id: string,
-      patch: Partial<Room>,
-    ) => {
-      queryClient.setQueryData<Room[]>(
-        ROOMS_QUERY_KEY,
-        (current = []) =>
-          current.map((room) =>
-            room.id === id
-              ? {
-                  ...room,
-                  ...patch,
-                }
-              : room,
-          ),
-      )
+    (id: string, patch: Partial<Room>) => {
+      queryClient.setQueryData<Room[]>(ROOMS_QUERY_KEY, (current = []) =>
+        current.map((room) =>
+          room.id === id
+            ? {
+                ...room,
+                ...patch,
+              }
+            : room,
+        ),
+      );
     },
     [queryClient],
-  )
+  );
 
   /*
    * Slider preview.
    *
    * No HTTP request is made here.
    */
-  const previewRoomVolume =
-    useCallback(
-      (
-        id: string,
-        volume: number,
-      ) => {
-        const normalizedVolume =
-          Math.min(
-            100,
-            Math.max(0, volume),
-          )
+  const previewRoomVolume = useCallback(
+    (id: string, volume: number) => {
+      const normalizedVolume = Math.min(100, Math.max(0, volume));
 
-        queryClient.setQueryData<
-          Room[]
-        >(
-          ROOMS_QUERY_KEY,
-          (current = []) =>
-            current.map((room) =>
-              room.id === id
-                ? {
-                    ...room,
-                    volume:
-                      normalizedVolume,
-                  }
-                : room,
-            ),
-        )
-      },
-      [queryClient],
-    )
+      queryClient.setQueryData<Room[]>(ROOMS_QUERY_KEY, (current = []) =>
+        current.map((room) =>
+          room.id === id
+            ? {
+                ...room,
+                volume: normalizedVolume,
+              }
+            : room,
+        ),
+      );
+    },
+    [queryClient],
+  );
 
   /*
    * Persist the volume change.
@@ -278,132 +210,93 @@ export function useRooms() {
    * because room.volume already contains
    * the preview value.
    */
-  const saveRoomVolume =
-    useCallback(
-      async (
-        id: string,
-        volume: number,
-        previousVolume: number,
-      ) => {
-        const normalizedVolume =
-          Math.min(
-            100,
-            Math.max(0, volume),
-          )
+  const saveRoomVolume = useCallback(
+    async (id: string, volume: number, previousVolume: number) => {
+      const normalizedVolume = Math.min(100, Math.max(0, volume));
 
-        if (
-          normalizedVolume ===
-          previousVolume
-        ) {
-          return
-        }
+      if (normalizedVolume === previousVolume) {
+        return;
+      }
 
-        await updateVolumeMutation.mutateAsync(
-          {
-            id,
-            volume:
-              normalizedVolume,
-            previousVolume,
-          },
-        )
-
-      },
-      [updateVolumeMutation],
-    )
+      await updateVolumeMutation.mutateAsync({
+        id,
+        volume: normalizedVolume,
+        previousVolume,
+      });
+    },
+    [updateVolumeMutation],
+  );
 
   const addRoom = useCallback(
     async (input: RoomInput) => {
-      await createMutation.mutateAsync(
-        input,
-      )
+      await createMutation.mutateAsync(input);
     },
     [createMutation],
-  )
+  );
 
-  const updateRoomFromForm =
-    useCallback(
-      async (
-        id: string,
-        input: RoomInput,
-      ) => {
-        await updateMutation.mutateAsync(
-          {
-            id,
-            input,
-          },
-        )
-      },
-      [updateMutation],
-    )
+  const updateRoomFromForm = useCallback(
+    async (id: string, input: RoomInput) => {
+      await updateMutation.mutateAsync({
+        id,
+        input,
+      });
+    },
+    [updateMutation],
+  );
 
   const deleteRoom = useCallback(
     async (id: string) => {
-      await deleteMutation.mutateAsync(
-        id,
-      )
+      await deleteMutation.mutateAsync(id);
     },
     [deleteMutation],
-  )
+  );
 
   const duplicateRoom = useCallback(
     async (id: string) => {
       const currentRooms =
-        queryClient.getQueryData<
-          Room[]
-        >(
-          ROOMS_QUERY_KEY,
-        ) ?? []
+        queryClient.getQueryData<Room[]>(ROOMS_QUERY_KEY) ?? [];
 
-      const source =
-        currentRooms.find(
-          (room) =>
-            room.id === id,
-        )
+      const source = currentRooms.find((room) => room.id === id);
 
       if (!source) {
-        return
+        return;
       }
 
       await createMutation.mutateAsync({
-        name: `${source.name} — ${t(
-          "rooms.duplicateSuffix",
-        )}`,
+        name: `${source.name} — ${t("rooms.duplicateSuffix")}`,
         volume: source.volume,
-      })
+      });
     },
-    [
-      createMutation,
-      queryClient,
-    ],
-  )
+    [createMutation, queryClient],
+  );
 
   const playRoom = useCallback(() => {
     toast.error(t("rooms.notifications.playUnavailable"), {
       description: t("rooms.notifications.playUnavailableDescription"),
-    })
-  }, [])
+    });
+  }, []);
 
   const stopRoom = useCallback(() => {
     toast.error(t("rooms.notifications.stopUnavailable"), {
       description: t("rooms.notifications.stopUnavailableDescription"),
-    })
-  }, [])
+    });
+  }, []);
 
   const pauseRoom = useCallback(() => {
     void playbackApi.pause().catch((error) => {
       toast.error(t("rooms.notifications.pauseFailed"), {
         description: error instanceof Error ? error.message : String(error),
-      })
-    })
-  }, [])
+      });
+    });
+  }, []);
 
   const stopAllRooms = useCallback(() => {
     void playbackApi.stop().catch((error) => {
       toast.error(t("rooms.notifications.stopFailed"), {
         description: error instanceof Error ? error.message : String(error),
-      })
-    })
-  }, [])
+      });
+    });
+  }, []);
 
   return {
     rooms,
@@ -429,14 +322,10 @@ export function useRooms() {
     pauseRoom,
     stopAllRooms,
 
-    isSaving:
-      createMutation.isPending ||
-      updateMutation.isPending,
+    isSaving: createMutation.isPending || updateMutation.isPending,
 
-    isDeleting:
-      deleteMutation.isPending,
+    isDeleting: deleteMutation.isPending,
 
-    isSavingVolume:
-      updateVolumeMutation.isPending,
-  }
+    isSavingVolume: updateVolumeMutation.isPending,
+  };
 }

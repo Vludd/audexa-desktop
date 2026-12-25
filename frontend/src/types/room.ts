@@ -1,4 +1,4 @@
-import type { EntityId } from "./entity"
+import type { EntityId } from "./entity";
 
 export type RoomStatus =
   | "idle"
@@ -6,19 +6,16 @@ export type RoomStatus =
   | "paused"
   | "stopped"
   | "waiting"
-  | "error"
+  | "error";
 
-export type RoomOperation =
-  | "starting"
-  | "stopping"
-  | "pausing"
+export type RoomOperation = "starting" | "stopping" | "pausing";
 
 export interface Room {
-  id: EntityId
-  name: string
-  status: RoomStatus
-  operation?: RoomOperation
-  volume: number
-  position: number
-  duration: number
+  id: EntityId;
+  name: string;
+  status: RoomStatus;
+  operation?: RoomOperation;
+  volume: number;
+  position: number;
+  duration: number;
 }

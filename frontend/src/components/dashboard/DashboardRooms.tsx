@@ -1,34 +1,28 @@
-import {
-  Pause,
-  Play,
-  PlayCircle,
-  Square,
-  XCircle,
-} from "lucide-react"
+import { Pause, Play, PlayCircle, Square, XCircle } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import type { Room } from "@/types"
-import { t, type TranslationKey } from "@/i18n"
-import { formatTime } from "@/lib/audio"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { Room } from "@/types";
+import { t, type TranslationKey } from "@/i18n";
+import { formatTime } from "@/lib/audio";
 
 interface DashboardRoomsProps {
-  rooms: Room[]
-  onNavigate: (page: string) => void
+  rooms: Room[];
+  onNavigate: (page: string) => void;
 }
 
-const MAX_VISIBLE_ROOMS = 6
+const MAX_VISIBLE_ROOMS = 6;
 
 function getStatusPriority(status: Room["status"]) {
   switch (status) {
     case "error":
-      return 0
+      return 0;
     case "paused":
-      return 1
+      return 1;
     case "playing":
-      return 2
+      return 2;
     default:
-      return 3
+      return 3;
   }
 }
 
@@ -39,28 +33,28 @@ function getRoomStatus(room: Room) {
         labelKey: "rooms.status.playing" as const,
         variant: "success" as const,
         icon: Play,
-      }
+      };
 
     case "paused":
       return {
         labelKey: "rooms.status.paused" as const,
         variant: "secondary" as const,
         icon: Pause,
-      }
+      };
 
     case "error":
       return {
         labelKey: "rooms.status.error" as const,
         variant: "destructive" as const,
         icon: XCircle,
-      }
+      };
 
     default:
       return {
         labelKey: "rooms.status.stopped" as const,
         variant: "secondary" as const,
         icon: Square,
-      }
+      };
   }
 }
 
@@ -71,7 +65,7 @@ export default function DashboardRooms({
   const displayRooms = rooms.map((room, index) => ({
     room,
     displayNumber: index + 1,
-  }))
+  }));
 
   const activeRooms = displayRooms
     .filter(
@@ -82,21 +76,17 @@ export default function DashboardRooms({
     )
     .sort(
       (a, b) =>
-        getStatusPriority(a.room.status) -
-        getStatusPriority(b.room.status),
-    )
+        getStatusPriority(a.room.status) - getStatusPriority(b.room.status),
+    );
 
-  const visibleRooms = activeRooms.slice(0, MAX_VISIBLE_ROOMS)
-  const hiddenRoomsCount = Math.max(
-    0,
-    activeRooms.length - MAX_VISIBLE_ROOMS,
-  )
+  const visibleRooms = activeRooms.slice(0, MAX_VISIBLE_ROOMS);
+  const hiddenRoomsCount = Math.max(0, activeRooms.length - MAX_VISIBLE_ROOMS);
   const showMoreKey: TranslationKey =
     hiddenRoomsCount === 1
       ? "rooms.dashboard.showMoreOne"
       : hiddenRoomsCount < 5
         ? "rooms.dashboard.showMoreFew"
-        : "rooms.dashboard.showMoreMany"
+        : "rooms.dashboard.showMoreMany";
 
   return (
     <div className="flex min-h-0 flex-col rounded-lg border bg-card text-card-foreground shadow-sm xl:flex-1">
@@ -131,8 +121,8 @@ export default function DashboardRooms({
         ) : (
           <div className="flex flex-col">
             {visibleRooms.map(({ room, displayNumber }, index) => {
-              const status = getRoomStatus(room)
-              const StatusIcon = status.icon
+              const status = getRoomStatus(room);
+              const StatusIcon = status.icon;
 
               return (
                 <div key={room.id}>
@@ -149,7 +139,6 @@ export default function DashboardRooms({
                       <div className="truncate text-sm font-medium">
                         {room.name}
                       </div>
-
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
@@ -159,10 +148,7 @@ export default function DashboardRooms({
                         </span>
                       )}
 
-                      <Badge
-                        variant={status.variant}
-                        className="gap-1"
-                      >
+                      <Badge variant={status.variant} className="gap-1">
                         <StatusIcon className="size-3" />
                         {t(status.labelKey)}
                       </Badge>
@@ -173,7 +159,7 @@ export default function DashboardRooms({
                     <div className="h-px bg-border" />
                   )}
                 </div>
-              )
+              );
             })}
 
             {hiddenRoomsCount > 0 && (
@@ -190,5 +176,5 @@ export default function DashboardRooms({
         )}
       </div>
     </div>
-  )
+  );
 }

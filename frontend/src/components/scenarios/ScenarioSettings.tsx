@@ -1,15 +1,15 @@
-import { useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -17,17 +17,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import type { Scenario } from "@/types"
-import type { ScenarioUpdate } from "@/hooks/useScenarios"
-import { t } from "@/i18n"
+} from "@/components/ui/dialog";
+import type { Scenario } from "@/types";
+import type { ScenarioUpdate } from "@/hooks/useScenarios";
+import { t } from "@/i18n";
 
 interface Props {
-  open: boolean
-  scenario: Scenario | null
-  mode: "create" | "edit"
-  onOpenChange: (open: boolean) => void
-  onSave: (patch: ScenarioUpdate) => void | Promise<void>
+  open: boolean;
+  scenario: Scenario | null;
+  mode: "create" | "edit";
+  onOpenChange: (open: boolean) => void;
+  onSave: (patch: ScenarioUpdate) => void | Promise<void>;
 }
 
 export default function ScenarioSettings({
@@ -48,10 +48,10 @@ export default function ScenarioSettings({
           stopPrevious: scenario.stopPrevious,
         }
       : {},
-  )
-  const [saving, setSaving] = useState(false)
+  );
+  const [saving, setSaving] = useState(false);
 
-  if (!scenario) return null
+  if (!scenario) return null;
 
   const value = {
     name: draft.name ?? scenario.name,
@@ -60,21 +60,21 @@ export default function ScenarioSettings({
     playMode: draft.playMode ?? scenario.playMode,
     repeat: draft.repeat ?? scenario.repeat,
     stopPrevious: draft.stopPrevious ?? scenario.stopPrevious,
-  }
+  };
 
   const update = (patch: ScenarioUpdate) => {
-    setDraft((current) => ({ ...current, ...patch }))
-  }
+    setDraft((current) => ({ ...current, ...patch }));
+  };
 
   const handleSave = async () => {
     try {
-      setSaving(true)
-      await onSave(draft)
-      onOpenChange(false)
+      setSaving(true);
+      await onSave(draft);
+      onOpenChange(false);
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
-  }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -95,9 +95,9 @@ export default function ScenarioSettings({
         <form
           id="scenario-settings-form"
           onSubmit={(event) => {
-            event.preventDefault()
-            if (!value.name.trim() || saving) return
-            void handleSave()
+            event.preventDefault();
+            if (!value.name.trim() || saving) return;
+            void handleSave();
           }}
           className="grid gap-4 py-1"
         >
@@ -112,9 +112,7 @@ export default function ScenarioSettings({
           <FieldRow label={t("scenarios.settings.description")}>
             <Input
               value={value.description}
-              onChange={(event) =>
-                update({ description: event.target.value })
-              }
+              onChange={(event) => update({ description: event.target.value })}
               placeholder={t("scenarios.settings.descriptionPlaceholder")}
             />
           </FieldRow>
@@ -179,14 +177,14 @@ export default function ScenarioSettings({
               onCheckedChange={(checked) =>
                 update({ status: checked ? "active" : "inactive" })
               }
-              disabled={scenario.steps.length === 0 && value.status !== "active"}
+              disabled={
+                scenario.steps.length === 0 && value.status !== "active"
+              }
             />
             <CheckRow
               label={t("scenarios.settings.stopPrevious")}
               checked={value.stopPrevious ?? true}
-              onCheckedChange={(checked) =>
-                update({ stopPrevious: checked })
-              }
+              onCheckedChange={(checked) => update({ stopPrevious: checked })}
             />
             <p className="pb-1 text-xs leading-relaxed text-muted-foreground">
               {t("scenarios.settings.stopPreviousDescription")}
@@ -212,16 +210,10 @@ export default function ScenarioSettings({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
-function FieldRow({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
+function FieldRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid gap-1.5">
       <label className="text-xs font-medium text-muted-foreground">
@@ -229,7 +221,7 @@ function FieldRow({
       </label>
       {children}
     </div>
-  )
+  );
 }
 
 function CheckRow({
@@ -238,10 +230,10 @@ function CheckRow({
   onCheckedChange,
   disabled = false,
 }: {
-  label: string
-  checked: boolean
-  onCheckedChange: (value: boolean) => void
-  disabled?: boolean
+  label: string;
+  checked: boolean;
+  onCheckedChange: (value: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-1.5">
@@ -252,5 +244,5 @@ function CheckRow({
         disabled={disabled}
       />
     </div>
-  )
+  );
 }

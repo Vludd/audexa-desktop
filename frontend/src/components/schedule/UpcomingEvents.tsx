@@ -1,14 +1,12 @@
-import { Button } from "@/components/ui/button"
-import type { ScheduleItem } from "@/types"
-import { t } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import type { ScheduleItem } from "@/types";
+import { t } from "@/i18n";
 
 interface Props {
-  items: ScheduleItem[]
+  items: ScheduleItem[];
 }
 
-export default function UpcomingEvents({
-  items,
-}: Props) {
+export default function UpcomingEvents({ items }: Props) {
   return (
     <aside className="w-[230px] shrink-0 overflow-auto border-l bg-card p-3.5">
       <div className="mb-4 flex items-center justify-between">
@@ -40,23 +38,17 @@ export default function UpcomingEvents({
       ) : (
         <div className="space-y-3">
           {items.map((item, index) => (
-            <div
-              key={item.id}
-              className="flex gap-3"
-            >
+            <div key={item.id} className="flex gap-3">
               <div className="flex flex-col items-center pt-1">
                 <span className="size-2.5 shrink-0 rounded-full bg-primary" />
 
-                {index <
-                  items.length - 1 && (
+                {index < items.length - 1 && (
                   <span className="mt-1 w-px flex-1 bg-border" />
                 )}
               </div>
 
               <div className="min-w-0 pb-1">
-                <div className="text-sm font-bold">
-                  {item.time}
-                </div>
+                <div className="text-sm font-bold">{item.time}</div>
 
                 <div className="truncate text-xs font-medium">
                   {item.scenarioName}
@@ -70,7 +62,6 @@ export default function UpcomingEvents({
           ))}
         </div>
       )}
-
     </aside>
-  )
+  );
 }

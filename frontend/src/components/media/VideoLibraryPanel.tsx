@@ -74,7 +74,7 @@ interface Props {
   videoFiles: VideoFile[];
   loading: boolean;
   loadError: unknown;
-  connectionState: BackendConnectionState
+  connectionState: BackendConnectionState;
   onReload: () => Promise<unknown>;
 }
 
@@ -94,8 +94,8 @@ export default function VideoLibraryPanel({
   const [editingName, setEditingName] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoFile | null>(null);
-  const backendUnavailable = connectionState !== "online"
-  const controlsBlocked = backendUnavailable
+  const backendUnavailable = connectionState !== "online";
+  const controlsBlocked = backendUnavailable;
 
   const fileTypes = useMemo(
     () =>
@@ -230,7 +230,9 @@ export default function VideoLibraryPanel({
       await removeFile(item.id);
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : t("mediaLibrary.videoPanel.errors.delete"),
+        e instanceof Error
+          ? e.message
+          : t("mediaLibrary.videoPanel.errors.delete"),
       );
     } finally {
       setBusyId(null);
@@ -238,7 +240,10 @@ export default function VideoLibraryPanel({
   };
 
   return (
-    <div inert={controlsBlocked} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      inert={controlsBlocked}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
       <input {...filePicker.inputProps} disabled={uploading} />
 
       <div className="shrink-0">

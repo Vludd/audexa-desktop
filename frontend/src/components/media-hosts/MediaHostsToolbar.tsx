@@ -1,14 +1,14 @@
-import { RefreshCw, Search } from "lucide-react"
+import { RefreshCw, Search } from "lucide-react";
 
-import { t } from "@/i18n"
-import { Input } from "../ui/input"
-import { Button } from "../ui/button"
+import { t } from "@/i18n";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 
 interface Props {
-  search: string
-  onSearchChange: (value: string) => void
-  isFetching: boolean
-  onRefresh: () => void
+  search: string;
+  onSearchChange: (value: string) => void;
+  isFetching: boolean;
+  onRefresh: () => void;
 }
 
 export default function MediaHostsToolbar({
@@ -34,11 +34,9 @@ export default function MediaHostsToolbar({
         disabled={isFetching}
         className="inline-flex h-9 items-center gap-2 rounded-md border bg-card px-3 text-xs font-medium transition-colors hover:bg-muted disabled:opacity-50"
       >
-        <RefreshCw
-          className={`size-3.5 ${isFetching ? "animate-spin" : ""}`}
-        />
+        <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
         {t("common.retry")}
       </Button>
     </div>
-  )
+  );
 }

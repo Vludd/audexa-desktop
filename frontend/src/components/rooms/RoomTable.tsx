@@ -1,14 +1,6 @@
-import {
-  Copy,
-  Edit,
-  Loader2,
-  Pause,
-  Play,
-  Square,
-  Trash2,
-} from "lucide-react"
+import { Copy, Edit, Loader2, Pause, Play, Square, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -16,39 +8,39 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 
-import type { Room, RoomOperation } from "@/types"
+import type { Room, RoomOperation } from "@/types";
 
-import StatusBadge from "@/components/StatusBadge"
-import { Slider } from "../ui/slider"
-import { formatTime, getProgress } from "@/lib/audio"
-import { t } from "@/i18n"
-import { useRef } from "react"
+import StatusBadge from "@/components/StatusBadge";
+import { Slider } from "../ui/slider";
+import { formatTime, getProgress } from "@/lib/audio";
+import { t } from "@/i18n";
+import { useRef } from "react";
 
 type RoomListItem = {
-  room: Room
-  displayNumber: number
-}
+  room: Room;
+  displayNumber: number;
+};
 
 interface Props {
-  rooms: RoomListItem[]
-  operations: Record<string, RoomOperation>
+  rooms: RoomListItem[];
+  operations: Record<string, RoomOperation>;
 
-  onPlay: (id: string) => void
-  onStop: (id: string) => void
-  onPause: (id: string) => void
+  onPlay: (id: string) => void;
+  onStop: (id: string) => void;
+  onPause: (id: string) => void;
 
-  onEdit: (room: Room) => void
-  onDuplicate: (room: Room) => void
-  onDelete: (room: Room) => void
+  onEdit: (room: Room) => void;
+  onDuplicate: (room: Room) => void;
+  onDelete: (room: Room) => void;
 
-  onVolumePreview: (id: string, volume: number) => void
+  onVolumePreview: (id: string, volume: number) => void;
   onVolumeCommit: (
     id: string,
     volume: number,
     previousVolume: number,
-  ) => void | Promise<void>
+  ) => void | Promise<void>;
 }
 
 export default function RoomTable({
@@ -61,12 +53,11 @@ export default function RoomTable({
   onDuplicate,
   onDelete,
   onVolumePreview,
-  onVolumeCommit
+  onVolumeCommit,
 }: Props) {
+  const volumeBeforeDrag = useRef<number | null>(null);
 
-  const volumeBeforeDrag = useRef<number | null>(null)
-
-  const hideMediaControls = true
+  const hideMediaControls = true;
 
   return (
     <div className="flex flex-col bg-card border rounded-lg shadow-sm overflow-hidden">
@@ -88,8 +79,8 @@ export default function RoomTable({
 
         <TableBody>
           {rooms.map(({ room, displayNumber }) => {
-            const operation = operations?.[room.id]
-            const isPending = Boolean(operation)
+            const operation = operations?.[room.id];
+            const isPending = Boolean(operation);
 
             return (
               <TableRow key={room.id}>
@@ -98,9 +89,7 @@ export default function RoomTable({
                 </TableCell>
 
                 <TableCell className="font-medium">
-                  <div className="mb-1">
-                    {room.name}
-                  </div>
+                  <div className="mb-1">{room.name}</div>
 
                   <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>{formatTime(room.position)}</span>
@@ -133,34 +122,31 @@ export default function RoomTable({
                       trackClassName="bg-muted-foreground/25"
                       value={[room.volume]}
                       onValueChange={(value) => {
-                        const volume = Array.isArray(value) ? value[0] : value
+                        const volume = Array.isArray(value) ? value[0] : value;
 
                         if (typeof volume !== "number") {
-                          return
+                          return;
                         }
 
                         if (volumeBeforeDrag.current === null) {
-                          volumeBeforeDrag.current = room.volume
+                          volumeBeforeDrag.current = room.volume;
                         }
 
-                        onVolumePreview(room.id, volume)
+                        onVolumePreview(room.id, volume);
                       }}
                       onValueCommitted={(value) => {
-                        const volume = Array.isArray(value) ? value[0] : value
+                        const volume = Array.isArray(value) ? value[0] : value;
 
                         if (typeof volume !== "number") {
-                          return
+                          return;
                         }
 
-                        const previousVolume = volumeBeforeDrag.current ?? room.volume
+                        const previousVolume =
+                          volumeBeforeDrag.current ?? room.volume;
 
-                        volumeBeforeDrag.current = null
+                        volumeBeforeDrag.current = null;
 
-                        void onVolumeCommit(
-                          room.id,
-                          volume,
-                          previousVolume,
-                        )
+                        void onVolumeCommit(room.id, volume, previousVolume);
                       }}
                     />
 
@@ -183,18 +169,14 @@ export default function RoomTable({
                         label={t("common.starting")}
                         variant="success"
                         disabled
-                        icon={
-                          <Loader2 className="size-3 animate-spin" />
-                        }
+                        icon={<Loader2 className="size-3 animate-spin" />}
                       />
                     ) : operation === "pausing" ? (
                       <SmallButton
                         label={t("common.pausing")}
                         variant="primary"
                         disabled
-                        icon={
-                          <Loader2 className="size-3 animate-spin" />
-                        }
+                        icon={<Loader2 className="size-3 animate-spin" />}
                       />
                     ) : room.status === "playing" ? (
                       <SmallButton
@@ -210,9 +192,7 @@ export default function RoomTable({
                         variant="success"
                         onClick={() => onPlay(room.id)}
                         disabled={isPending}
-                        icon={
-                          <Play className="size-3" />
-                        }
+                        icon={<Play className="size-3" />}
                       />
                     ) : (
                       <SmallButton
@@ -229,9 +209,7 @@ export default function RoomTable({
                         label={t("common.stopping")}
                         variant="secondary"
                         disabled
-                        icon={
-                          <Loader2 className="size-3 animate-spin" />
-                        }
+                        icon={<Loader2 className="size-3 animate-spin" />}
                       />
                     ) : (
                       <SmallButton
@@ -243,9 +221,7 @@ export default function RoomTable({
                           (room.status !== "playing" &&
                             room.status !== "paused")
                         }
-                        icon={
-                          <Square className="size-3" />
-                        }
+                        icon={<Square className="size-3" />}
                       />
                     )}
                   </div>
@@ -286,12 +262,12 @@ export default function RoomTable({
                   </div>
                 </TableCell>
               </TableRow>
-            )
+            );
           })}
         </TableBody>
       </Table>
     </div>
-  )
+  );
 }
 
 function SmallButton({
@@ -301,11 +277,11 @@ function SmallButton({
   disabled = false,
   icon,
 }: {
-  label: string
-  variant: "primary" | "success" | "secondary"
-  onClick?: () => void
-  disabled?: boolean
-  icon?: React.ReactNode
+  label: string;
+  variant: "primary" | "success" | "secondary";
+  onClick?: () => void;
+  disabled?: boolean;
+  icon?: React.ReactNode;
 }) {
   return (
     <Button
@@ -325,5 +301,5 @@ function SmallButton({
       {icon}
       {label}
     </Button>
-  )
+  );
 }

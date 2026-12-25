@@ -1,36 +1,36 @@
-import type { LogEntry, Room, ScheduleItem, SystemStatus } from "@/types"
-import type { PlaybackSession, PlaybackState } from "@/api/playback"
-import type { BackendConnectionState } from "@/api/client"
+import type { LogEntry, Room, ScheduleItem, SystemStatus } from "@/types";
+import type { PlaybackSession, PlaybackState } from "@/api/playback";
+import type { BackendConnectionState } from "@/api/client";
 
-import Header from "@/components/Header"
-import { t } from "@/i18n"
-import DashboardHealth from "@/components/dashboard/DashboardHealth"
-import DashboardPlayback from "@/components/dashboard/DashboardPlayback"
-import DashboardPlaybackSessions from "@/components/dashboard/DashboardPlaybackSessions"
-import DashboardRooms from "@/components/dashboard/DashboardRooms"
-import DashboardSchedule from "@/components/dashboard/DashboardSchedule"
-import DashboardQuickActions from "@/components/dashboard/DashboardQuickActions"
-import DashboardAudioSystem from "@/components/dashboard/DashboardAudioSystem"
-import DashboardIssues from "@/components/dashboard/DashboardIssues"
+import Header from "@/components/Header";
+import { t } from "@/i18n";
+import DashboardHealth from "@/components/dashboard/DashboardHealth";
+import DashboardPlayback from "@/components/dashboard/DashboardPlayback";
+import DashboardPlaybackSessions from "@/components/dashboard/DashboardPlaybackSessions";
+import DashboardRooms from "@/components/dashboard/DashboardRooms";
+import DashboardSchedule from "@/components/dashboard/DashboardSchedule";
+import DashboardQuickActions from "@/components/dashboard/DashboardQuickActions";
+import DashboardAudioSystem from "@/components/dashboard/DashboardAudioSystem";
+import DashboardIssues from "@/components/dashboard/DashboardIssues";
 
 interface Props {
-  rooms: Room[]
-  schedule: ScheduleItem[]
-  system: SystemStatus
-  connectionState: BackendConnectionState
-  logs: LogEntry[]
-  playback?: PlaybackState
-  playbackSessions: PlaybackSession[]
-  onPauseSession: (sessionId: string) => void
-  onResumeSession: (sessionId: string) => void
-  onStopSession: (sessionId: string) => void
-  onStopAll: () => void
-  onPause: () => void
-  onResume: () => void
-  onSkipStep: (sessionId: string, stepNumber: number) => void
-  onVolumeChange: (roomId: string, volume: number) => Promise<void>
-  onGainChange: (audioFileId: string, gainDb: number) => Promise<void>
-  onNavigate: (page: string) => void
+  rooms: Room[];
+  schedule: ScheduleItem[];
+  system: SystemStatus;
+  connectionState: BackendConnectionState;
+  logs: LogEntry[];
+  playback?: PlaybackState;
+  playbackSessions: PlaybackSession[];
+  onPauseSession: (sessionId: string) => void;
+  onResumeSession: (sessionId: string) => void;
+  onStopSession: (sessionId: string) => void;
+  onStopAll: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onSkipStep: (sessionId: string, stepNumber: number) => void;
+  onVolumeChange: (roomId: string, volume: number) => Promise<void>;
+  onGainChange: (audioFileId: string, gainDb: number) => Promise<void>;
+  onNavigate: (page: string) => void;
 }
 
 export default function Dashboard({
@@ -91,10 +91,7 @@ export default function Dashboard({
                   onGainChange={onGainChange}
                 />
 
-                <DashboardRooms
-                  rooms={rooms}
-                  onNavigate={onNavigate}
-                />
+                <DashboardRooms rooms={rooms} onNavigate={onNavigate} />
               </div>
 
               <div className="flex min-w-0 flex-col gap-4 self-start">
@@ -103,9 +100,7 @@ export default function Dashboard({
                   onNavigate={onNavigate}
                 />
 
-                <DashboardQuickActions
-                  onNavigate={onNavigate}
-                />
+                <DashboardQuickActions onNavigate={onNavigate} />
 
                 <DashboardAudioSystem
                   system={system}
@@ -125,5 +120,5 @@ export default function Dashboard({
         </main>
       </div>
     </>
-  )
+  );
 }

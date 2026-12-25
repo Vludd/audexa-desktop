@@ -1,160 +1,161 @@
-import { useMemo, useState } from "react"
-import { Check, CircleAlert, LoaderCircle, Play, Square } from "lucide-react"
+import { useMemo, useState } from "react";
+import { Check, CircleAlert, LoaderCircle, Play, Square } from "lucide-react";
 
-import type { AudioDevice } from "@/api/audioDevices"
-import { audioDiagnosticsApi, type AudioTestMode } from "@/api/audioDiagnostics"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
+import type { AudioDevice } from "@/api/audioDevices";
+import {
+  audioDiagnosticsApi,
+  type AudioTestMode,
+} from "@/api/audioDiagnostics";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { t, type TranslationKey } from "@/i18n"
-import { toast } from "@/lib/toast"
+} from "@/components/ui/select";
+import { t, type TranslationKey } from "@/i18n";
+import { toast } from "@/lib/toast";
 
-type TestStatus = "idle" | "testing" | "success" | "error"
+type TestStatus = "idle" | "testing" | "success" | "error";
 
 const DURATION_LABELS: Record<string, TranslationKey> = {
   "500": "settings.lineMapping.diagnosticsDuration500",
   "800": "settings.lineMapping.diagnosticsDuration800",
   "1000": "settings.lineMapping.diagnosticsDuration1000",
-}
+};
 
 const VOLUME_LABELS: Record<string, TranslationKey> = {
   "0.1": "settings.lineMapping.diagnosticsVolumeMinus20",
   "0.25": "settings.lineMapping.diagnosticsVolumeMinus12",
   "0.5": "settings.lineMapping.diagnosticsVolumeMinus6",
-}
+};
 
 function formatDuration(value: string) {
-  const label = DURATION_LABELS[value]
+  const label = DURATION_LABELS[value];
 
   return label
     ? t(label, { unit: t("units.second") })
-    : `${Number(value) / 1000} ${t("units.second")}`
+    : `${Number(value) / 1000} ${t("units.second")}`;
 }
 
 function formatVolume(value: string) {
-  const label = VOLUME_LABELS[value]
+  const label = VOLUME_LABELS[value];
 
-  return label
-    ? t(label, { unit: t("units.decibel") })
-    : value
+  return label ? t(label, { unit: t("units.decibel") }) : value;
 }
 
 interface OutputDiagnosticsProps {
-  device: AudioDevice
+  device: AudioDevice;
 }
 
-export default function OutputDiagnostics({
-  device,
-}: OutputDiagnosticsProps) {
-  const [mode, setMode] = useState<AudioTestMode>("voice")
-  const [durationMs, setDurationMs] = useState("800")
-  const [volume, setVolume] = useState("0.25")
-  const [statuses, setStatuses] = useState<Record<string, TestStatus>>({})
-  const [activeOutputId, setActiveOutputId] = useState<string | null>(null)
-  const [runningAll, setRunningAll] = useState(false)
+export default function OutputDiagnostics({ device }: OutputDiagnosticsProps) {
+  const [mode, setMode] = useState<AudioTestMode>("voice");
+  const [durationMs, setDurationMs] = useState("800");
+  const [volume, setVolume] = useState("0.25");
+  const [statuses, setStatuses] = useState<Record<string, TestStatus>>({});
+  const [activeOutputId, setActiveOutputId] = useState<string | null>(null);
+  const [runningAll, setRunningAll] = useState(false);
 
   const outputs = useMemo(
-    () => [...new Map(device.outputs.map((output) => [output.id, output])).values()],
+    () => [
+      ...new Map(device.outputs.map((output) => [output.id, output])).values(),
+    ],
     [device.outputs],
-  )
+  );
 
   const testRequest = {
     deviceId: device.id,
     mode,
     durationMs: Number(durationMs),
     volume: Number(volume),
-  }
+  };
 
   const testOutput = async (outputId: string) => {
-    setActiveOutputId(outputId)
+    setActiveOutputId(outputId);
     setStatuses((current) => ({
       ...current,
       [outputId]: "testing",
-    }))
+    }));
 
     try {
       const result = await audioDiagnosticsApi.testOutput({
         ...testRequest,
         outputId,
-      })
+      });
 
       setStatuses((current) => ({
         ...current,
         [outputId]: result.ok ? "success" : "error",
-      }))
+      }));
 
       if (!result.ok) {
         toast.error(t("settings.lineMapping.diagnosticsTestFailed"), {
           description: result.message,
-        })
+        });
       }
     } catch (error) {
       setStatuses((current) => ({
         ...current,
         [outputId]: "error",
-      }))
+      }));
 
       toast.error(t("settings.lineMapping.diagnosticsTestFailed"), {
         description:
           error instanceof Error
             ? error.message
             : t("settings.lineMapping.diagnosticsBackendRequired"),
-      })
+      });
     } finally {
-      setActiveOutputId(null)
+      setActiveOutputId(null);
     }
-  }
+  };
 
   const testAll = async () => {
-    if (outputs.length === 0) return
+    if (outputs.length === 0) return;
 
-    setRunningAll(true)
+    setRunningAll(true);
 
     setStatuses(
       Object.fromEntries(
         outputs.map((output) => [output.id, "testing"]),
       ) as Record<string, TestStatus>,
-    )
+    );
 
     try {
       const results = await audioDiagnosticsApi.testOutputs({
         ...testRequest,
         outputIds: outputs.map((output) => output.id),
-      })
+      });
 
       setStatuses((current) => {
-        const next = { ...current }
+        const next = { ...current };
 
         results.forEach((result) => {
-          next[result.outputId] = result.ok ? "success" : "error"
-        })
+          next[result.outputId] = result.ok ? "success" : "error";
+        });
 
-        return next
-      })
+        return next;
+      });
     } catch (error) {
       setStatuses(
         Object.fromEntries(
           outputs.map((output) => [output.id, "error"]),
         ) as Record<string, TestStatus>,
-      )
+      );
 
       toast.error(t("settings.lineMapping.diagnosticsTestFailed"), {
         description:
           error instanceof Error
             ? error.message
             : t("settings.lineMapping.diagnosticsBackendRequired"),
-      })
+      });
     } finally {
-      setRunningAll(false)
+      setRunningAll(false);
     }
-  }
+  };
 
   return (
     <div className="space-y-3 rounded-md border bg-muted/10 p-3">
@@ -171,14 +172,12 @@ export default function OutputDiagnostics({
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1.5">
           <Label className="text-xs">
-              {t("settings.lineMapping.diagnosticsMode")}
+            {t("settings.lineMapping.diagnosticsMode")}
           </Label>
 
           <Select
             value={mode}
-            onValueChange={(value) =>
-              setMode(value as AudioTestMode)
-            }
+            onValueChange={(value) => setMode(value as AudioTestMode)}
           >
             <SelectTrigger className="h-8 w-36">
               <SelectValue>
@@ -211,9 +210,7 @@ export default function OutputDiagnostics({
             disabled={mode === "voice"}
           >
             <SelectTrigger className="h-8 w-24">
-              <SelectValue>
-                {formatDuration(durationMs)}
-              </SelectValue>
+              <SelectValue>{formatDuration(durationMs)}</SelectValue>
             </SelectTrigger>
 
             <SelectContent>
@@ -234,9 +231,7 @@ export default function OutputDiagnostics({
             onValueChange={(value) => setVolume(value ?? "")}
           >
             <SelectTrigger className="h-8 w-24">
-              <SelectValue>
-                {formatVolume(volume)}
-              </SelectValue>
+              <SelectValue>{formatVolume(volume)}</SelectValue>
             </SelectTrigger>
 
             <SelectContent>
@@ -276,7 +271,7 @@ export default function OutputDiagnostics({
         ) : (
           <div className="max-h-[320px] overflow-y-auto">
             {outputs.map((output) => {
-              const status = statuses[output.id] ?? "idle"
+              const status = statuses[output.id] ?? "idle";
 
               return (
                 <div
@@ -295,30 +290,20 @@ export default function OutputDiagnostics({
 
                   <div>
                     {status === "idle" && (
-                      <span className="text-xs text-muted-foreground">
-                        —
-                      </span>
+                      <span className="text-xs text-muted-foreground">—</span>
                     )}
 
                     {status === "testing" && (
-                      <Badge
-                        variant="outline"
-                        className="gap-1 text-[10px]"
-                      >
+                      <Badge variant="outline" className="gap-1 text-[10px]">
                         <LoaderCircle className="size-3 animate-spin" />
                         {t("settings.lineMapping.diagnosticsTesting")}
                       </Badge>
                     )}
 
                     {status === "success" && (
-                      <Badge
-                        variant="secondary"
-                        className="gap-1 text-[10px]"
-                      >
+                      <Badge variant="secondary" className="gap-1 text-[10px]">
                         <Check className="size-3" />
-                        {t(
-                          "settings.lineMapping.diagnosticsSignalSent",
-                        )}
+                        {t("settings.lineMapping.diagnosticsSignalSent")}
                       </Badge>
                     )}
 
@@ -338,22 +323,14 @@ export default function OutputDiagnostics({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      disabled={
-                        runningAll || activeOutputId !== null
-                      }
+                      disabled={runningAll || activeOutputId !== null}
                       onClick={() => void testOutput(output.id)}
-                      title={t(
-                        "settings.lineMapping.testNamedOutput",
-                        {
-                          name: output.name,
-                        },
-                      )}
-                      aria-label={t(
-                        "settings.lineMapping.testNamedOutput",
-                        {
-                          name: output.name,
-                        },
-                      )}
+                      title={t("settings.lineMapping.testNamedOutput", {
+                        name: output.name,
+                      })}
+                      aria-label={t("settings.lineMapping.testNamedOutput", {
+                        name: output.name,
+                      })}
                     >
                       {status === "testing" ? (
                         <Square className="size-3" />
@@ -363,7 +340,7 @@ export default function OutputDiagnostics({
                     </Button>
                   </div>
                 </div>
-              )
+              );
             })}
           </div>
         )}
@@ -373,5 +350,5 @@ export default function OutputDiagnostics({
         {t("settings.lineMapping.diagnosticsSignalNotice")}
       </p>
     </div>
-  )
+  );
 }

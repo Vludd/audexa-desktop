@@ -1,21 +1,21 @@
-import { Check, Globe2 } from "lucide-react"
+import { Check, Globe2 } from "lucide-react";
 
-import { cn } from "@/lib/utils"
-import { t, useLocale, type Locale } from "@/i18n"
+import { cn } from "@/lib/utils";
+import { t, useLocale, type Locale } from "@/i18n";
 
 const LANGUAGES: { value: Locale; label: string; short: string }[] = [
   { value: "ru", label: "Русский", short: "RU" },
   { value: "en", label: "English", short: "EN" },
   { value: "kz", label: "Қазақша", short: "KZ" },
-]
+];
 
 interface Props {
-  compact?: boolean
+  compact?: boolean;
 }
 
 export default function LanguageSwitcher({ compact = false }: Props) {
-  const unavailableLanguages = ["kz"]
-  const { locale, setLocale } = useLocale()
+  const unavailableLanguages = ["kz"];
+  const { locale, setLocale } = useLocale();
 
   if (compact) {
     return (
@@ -24,7 +24,7 @@ export default function LanguageSwitcher({ compact = false }: Props) {
         aria-label={t("language.label")}
       >
         {LANGUAGES.map((language) => {
-          const active = locale === language.value
+          const active = locale === language.value;
 
           return (
             <button
@@ -43,10 +43,10 @@ export default function LanguageSwitcher({ compact = false }: Props) {
             >
               {language.short}
             </button>
-          )
+          );
         })}
       </div>
-    )
+    );
   }
 
   return (
@@ -67,7 +67,7 @@ export default function LanguageSwitcher({ compact = false }: Props) {
 
       <div className="flex shrink-0 items-center gap-1 rounded-md border bg-background p-1">
         {LANGUAGES.map((language) => {
-          const active = locale === language.value
+          const active = locale === language.value;
 
           return (
             <button
@@ -86,9 +86,9 @@ export default function LanguageSwitcher({ compact = false }: Props) {
               {active && <Check className="size-3.5" />}
               {language.label}
             </button>
-          )
+          );
         })}
       </div>
     </div>
-  )
+  );
 }

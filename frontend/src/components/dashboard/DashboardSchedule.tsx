@@ -1,21 +1,19 @@
-import { Clock3 } from "lucide-react"
+import { Clock3 } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import type { ScheduleItem } from "@/types"
-import { t } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import type { ScheduleItem } from "@/types";
+import { t } from "@/i18n";
 
 interface DashboardScheduleProps {
-  schedule: ScheduleItem[]
-  onNavigate: (page: string) => void
+  schedule: ScheduleItem[];
+  onNavigate: (page: string) => void;
 }
 
 export default function DashboardSchedule({
   schedule,
   onNavigate,
 }: DashboardScheduleProps) {
-  const upcomingSchedule = schedule
-    .filter((item) => item.enabled)
-    .slice(0, 4)
+  const upcomingSchedule = schedule.filter((item) => item.enabled).slice(0, 4);
 
   return (
     <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
@@ -69,5 +67,5 @@ export default function DashboardSchedule({
         )}
       </div>
     </div>
-  )
+  );
 }

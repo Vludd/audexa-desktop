@@ -6,40 +6,44 @@ import {
   RefreshCw,
   Settings2,
   TriangleAlert,
-} from "lucide-react"
+} from "lucide-react";
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Switch } from "@/components/ui/switch"
-import type { AudioFile, Room, Scenario, ScenarioStep } from "@/types"
-import type { VideoFile } from "@/api/video"
-import type { MediaHost } from "@/api/mediaHosts"
-import type { ScenarioSaveStatus, ScenarioUpdate, ScenarioValidation } from "@/hooks/useScenarios"
-import ScenarioStepsTable from "./ScenarioStepsTable"
-import { t } from "@/i18n"
-import { formatTime } from "@/lib/audio"
-import { getScenarioDuration } from "@/lib/scenarios"
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import type { AudioFile, Room, Scenario, ScenarioStep } from "@/types";
+import type { VideoFile } from "@/api/video";
+import type { MediaHost } from "@/api/mediaHosts";
+import type {
+  ScenarioSaveStatus,
+  ScenarioUpdate,
+  ScenarioValidation,
+} from "@/hooks/useScenarios";
+import ScenarioStepsTable from "./ScenarioStepsTable";
+import { t } from "@/i18n";
+import { formatTime } from "@/lib/audio";
+import { getScenarioDuration } from "@/lib/scenarios";
 
 interface Props {
-  scenario: Scenario
-  saveStatus?: ScenarioSaveStatus
-  onRetrySave: () => void
-  rooms: Room[]
-  audioFiles: AudioFile[]
-  videoFiles: VideoFile[]
-  mediaHosts: MediaHost[]
-  onUpdate: (id: string, patch: ScenarioUpdate) => void
-  onOpenSettings: () => void
-  onAddStep: (scenarioId: string, step?: Partial<ScenarioStep>) => void
+  scenario: Scenario;
+  saveStatus?: ScenarioSaveStatus;
+  onRetrySave: () => void;
+  rooms: Room[];
+  audioFiles: AudioFile[];
+  videoFiles: VideoFile[];
+  mediaHosts: MediaHost[];
+  onUpdate: (id: string, patch: ScenarioUpdate) => void;
+  onOpenSettings: () => void;
+  onAddStep: (scenarioId: string, step?: Partial<ScenarioStep>) => void;
   onUpdateStep: (
     scenarioId: string,
     stepId: string,
     patch: Partial<ScenarioStep>,
-  ) => void
-  onRemoveStep: (scenarioId: string, stepId: string) => void
-  onMoveStep: (scenarioId: string, fromIndex: number, toIndex: number) => void
-  onValidate: (scenario: Scenario) => ScenarioValidation
-  roomIdsWithoutOutputs: Set<string>
+  ) => void;
+  onRemoveStep: (scenarioId: string, stepId: string) => void;
+  onMoveStep: (scenarioId: string, fromIndex: number, toIndex: number) => void;
+  onValidate: (scenario: Scenario) => ScenarioValidation;
+  roomIdsWithoutOutputs: Set<string>;
 }
 
 export default function ScenarioEditor({
@@ -59,10 +63,10 @@ export default function ScenarioEditor({
   onValidate,
   roomIdsWithoutOutputs,
 }: Props) {
-  const duration = getScenarioDuration(scenario)
-  const validation = onValidate(scenario)
-  const visibleErrors = validation.errors.slice(0, 3)
-  const hiddenErrors = validation.errors.slice(3)
+  const duration = getScenarioDuration(scenario);
+  const validation = onValidate(scenario);
+  const visibleErrors = validation.errors.slice(0, 3);
+  const hiddenErrors = validation.errors.slice(3);
 
   const handleAddStep = () => {
     onAddStep(scenario.id, {
@@ -86,8 +90,8 @@ export default function ScenarioEditor({
       mediaHostName: "",
       displayKey: null,
       videoAudioMode: null,
-    })
-  }
+    });
+  };
 
   return (
     <section className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
@@ -110,9 +114,11 @@ export default function ScenarioEditor({
             <div
               className={[
                 "mt-2 flex flex-wrap items-center gap-1.5 text-xs",
-                saveStatus === "error" ? "text-destructive" :
-                saveStatus === "saved" ? "text-emerald-600 dark:text-emerald-400" :
-                "text-muted-foreground",
+                saveStatus === "error"
+                  ? "text-destructive"
+                  : saveStatus === "saved"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground",
               ].join(" ")}
               role={saveStatus === "error" ? "alert" : "status"}
               aria-live="polite"
@@ -278,25 +284,19 @@ export default function ScenarioEditor({
         </Button>
         <div className="flex-1" />
         <span className="text-xs text-muted-foreground">
-          {t("scenarios.editor.totalDuration")} {" "}
+          {t("scenarios.editor.totalDuration")}{" "}
           <strong className="text-foreground">{formatTime(duration)}</strong>
         </span>
       </div>
     </section>
-  )
+  );
 }
 
-function InfoPill({
-  label,
-  value,
-}: {
-  label: string
-  value: string
-}) {
+function InfoPill({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-[84px] rounded-md border bg-muted/40 px-2.5 py-1.5 text-center">
       <div className="text-[10px] text-muted-foreground">{label}</div>
       <div className="text-sm font-bold">{value}</div>
     </div>
-  )
+  );
 }

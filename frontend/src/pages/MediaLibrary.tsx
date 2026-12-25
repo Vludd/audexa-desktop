@@ -1,25 +1,29 @@
-import { useState } from "react"
-import { Film, Music2 } from "lucide-react"
+import { useState } from "react";
+import { Film, Music2 } from "lucide-react";
 
-import type { BackendConnectionState } from "@/api/client"
-import BackendStatusBanner from "@/components/BackendStatusBanner"
-import Header from "@/components/Header"
-import AudioLibraryPanel from "@/components/audio/AudioLibraryPanel"
-import VideoLibraryPanel from "@/components/media/VideoLibraryPanel"
-import { t } from "@/i18n"
-import { useVideoFiles } from "@/hooks/useVideoFiles"
+import type { BackendConnectionState } from "@/api/client";
+import BackendStatusBanner from "@/components/BackendStatusBanner";
+import Header from "@/components/Header";
+import AudioLibraryPanel from "@/components/audio/AudioLibraryPanel";
+import VideoLibraryPanel from "@/components/media/VideoLibraryPanel";
+import { t } from "@/i18n";
+import { useVideoFiles } from "@/hooks/useVideoFiles";
 
 interface Props {
-  audioFileCount: number
-  connectionState: BackendConnectionState
-  onRetry?: () => void
+  audioFileCount: number;
+  connectionState: BackendConnectionState;
+  onRetry?: () => void;
 }
 
-type MediaTab = "audio" | "video"
+type MediaTab = "audio" | "video";
 
-export default function MediaLibrary({ audioFileCount, connectionState, onRetry }: Props) {
-  const [activeTab, setActiveTab] = useState<MediaTab>("audio")
-  const video = useVideoFiles()
+export default function MediaLibrary({
+  audioFileCount,
+  connectionState,
+  onRetry,
+}: Props) {
+  const [activeTab, setActiveTab] = useState<MediaTab>("audio");
+  const video = useVideoFiles();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -28,9 +32,11 @@ export default function MediaLibrary({ audioFileCount, connectionState, onRetry 
         subtitle={t("pages.mediaLibrary.subtitle")}
       />
 
-
-
-      <div role="group" aria-label={t("mediaLibrary.tabs.label")} className="flex shrink-0 items-center gap-1 border-b bg-card px-4 pt-2">
+      <div
+        role="group"
+        aria-label={t("mediaLibrary.tabs.label")}
+        className="flex shrink-0 items-center gap-1 border-b bg-card px-4 pt-2"
+      >
         <button
           type="button"
           onClick={() => setActiveTab("audio")}
@@ -39,7 +45,9 @@ export default function MediaLibrary({ audioFileCount, connectionState, onRetry 
         >
           <Music2 className="size-4" />
           {t("mediaLibrary.tabs.audio")}
-          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{audioFileCount}</span>
+          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+            {audioFileCount}
+          </span>
         </button>
         <button
           type="button"
@@ -49,17 +57,24 @@ export default function MediaLibrary({ audioFileCount, connectionState, onRetry 
         >
           <Film className="size-4" />
           {t("mediaLibrary.tabs.video")}
-          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">{video.files.length}</span>
+          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+            {video.files.length}
+          </span>
         </button>
       </div>
 
       <BackendStatusBanner
         connectionState={connectionState}
-        onRetry={() => { void onRetry?.() }}
+        onRetry={() => {
+          void onRetry?.();
+        }}
       />
 
       {activeTab === "audio" ? (
-        <AudioLibraryPanel connectionState={connectionState} onRetry={onRetry} />
+        <AudioLibraryPanel
+          connectionState={connectionState}
+          onRetry={onRetry}
+        />
       ) : (
         <VideoLibraryPanel
           videoFiles={video.files}
@@ -70,5 +85,5 @@ export default function MediaLibrary({ audioFileCount, connectionState, onRetry 
         />
       )}
     </div>
-  )
+  );
 }

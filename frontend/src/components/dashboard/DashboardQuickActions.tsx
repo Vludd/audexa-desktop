@@ -1,10 +1,10 @@
-import { PlayCircle, Radio } from "lucide-react"
+import { PlayCircle, Radio } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { t } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 interface DashboardQuickActionsProps {
-  onNavigate: (page: string) => void
+  onNavigate: (page: string) => void;
 }
 
 export default function DashboardQuickActions({
@@ -34,8 +34,8 @@ export default function DashboardQuickActions({
           variant="outline"
           className="w-full justify-start gap-2.5"
           onClick={() => {
-            window.location.hash = "audio-device-settings"
-            onNavigate("settings")
+            window.location.hash = "audio-device-settings";
+            onNavigate("settings");
           }}
         >
           <Radio className="size-4" />
@@ -43,5 +43,5 @@ export default function DashboardQuickActions({
         </Button>
       </div>
     </div>
-  )
+  );
 }

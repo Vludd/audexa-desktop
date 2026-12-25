@@ -1,35 +1,35 @@
-import { LayoutGrid, List, Loader2, Plus, Search, Trash2 } from "lucide-react"
+import { LayoutGrid, List, Loader2, Plus, Search, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { t } from "@/i18n"
-import { cn } from "cn"
+} from "@/components/ui/select";
+import { t } from "@/i18n";
+import { cn } from "cn";
 
-export const ALL_FILE_TYPES = "__all_file_types__"
+export const ALL_FILE_TYPES = "__all_file_types__";
 
 interface Props {
-  query: string
-  onQueryChange: (value: string) => void
-  fileTypes: string[]
-  fileTypeFilter: string
-  onFileTypeFilterChange: (value: string) => void
-  fileCount: number
-  storageBytes: number
-  viewGrid: boolean
-  onAdd: () => void
-  onViewChange: (grid: boolean) => void
-  isAddPending?: boolean
+  query: string;
+  onQueryChange: (value: string) => void;
+  fileTypes: string[];
+  fileTypeFilter: string;
+  onFileTypeFilterChange: (value: string) => void;
+  fileCount: number;
+  storageBytes: number;
+  viewGrid: boolean;
+  onAdd: () => void;
+  onViewChange: (grid: boolean) => void;
+  isAddPending?: boolean;
 
-  selectedCount: number
-  onDeleteSelected: () => void
-  disabled?: boolean
+  selectedCount: number;
+  onDeleteSelected: () => void;
+  disabled?: boolean;
 }
 
 export default function AudioToolbar({
@@ -91,7 +91,7 @@ export default function AudioToolbar({
       <Select
         value={fileTypeFilter}
         onValueChange={(value) => {
-          if (value !== null) onFileTypeFilterChange(value)
+          if (value !== null) onFileTypeFilterChange(value);
         }}
         disabled={disabled}
       >
@@ -177,5 +177,5 @@ export default function AudioToolbar({
         />
       </div>
     </div>
-  )
+  );
 }

@@ -1,16 +1,16 @@
-import { AlertTriangle, ExternalLink, Square, XCircle } from "lucide-react"
+import { AlertTriangle, ExternalLink, Square, XCircle } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import type { LogEntry, Room, SystemStatus } from "@/types"
-import { t } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import type { LogEntry, Room, SystemStatus } from "@/types";
+import { t } from "@/i18n";
 
 interface DashboardIssuesProps {
-  logs: LogEntry[]
-  rooms: Room[]
-  system: SystemStatus
-  onNavigate: (page: string) => void
-  onStopAll: () => void
+  logs: LogEntry[];
+  rooms: Room[];
+  system: SystemStatus;
+  onNavigate: (page: string) => void;
+  onStopAll: () => void;
 }
 
 export default function DashboardIssues({
@@ -21,7 +21,7 @@ export default function DashboardIssues({
   onStopAll,
 }: DashboardIssuesProps) {
   const isResolvedDeviceInterruption = (log: LogEntry) => {
-    if (system.state === "disconnected") return false
+    if (system.state === "disconnected") return false;
 
     const searchableText = [
       log.event,
@@ -30,14 +30,16 @@ export default function DashboardIssues({
     ]
       .filter((value): value is string => typeof value === "string")
       .join(" ")
-      .toLowerCase()
+      .toLowerCase();
 
     return (
       searchableText.includes("device_unavailable") ||
       searchableText.includes("аудиоустройство отключено") ||
-      searchableText.includes("аудиоустройство отключено во время воспроизведения")
-    )
-  }
+      searchableText.includes(
+        "аудиоустройство отключено во время воспроизведения",
+      )
+    );
+  };
 
   // Keep the incident in the Logs page for audit purposes, but do not present a
   // recovered device interruption as an ongoing Dashboard issue.
@@ -47,18 +49,14 @@ export default function DashboardIssues({
         (log.level === "ERROR" || log.level === "WARNING") &&
         !isResolvedDeviceInterruption(log),
     )
-    .slice(0, 3)
+    .slice(0, 3);
 
-  const hasActivePlayback = rooms.some(
-    (room) => room.status === "playing",
-  )
+  const hasActivePlayback = rooms.some((room) => room.status === "playing");
 
   return (
     <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
       <div className="flex items-center justify-between border-b px-4 py-3">
-        <h3 className="text-sm font-semibold">
-          {t("dashboard.issues.title")}
-        </h3>
+        <h3 className="text-sm font-semibold">{t("dashboard.issues.title")}</h3>
 
         <Button
           variant="link"
@@ -82,16 +80,14 @@ export default function DashboardIssues({
         ) : (
           <div>
             {issues.map((issue, index) => {
-              const isError = issue.level === "ERROR"
+              const isError = issue.level === "ERROR";
 
               return (
                 <div
                   key={issue.id}
                   className={[
                     "flex items-center gap-3 px-4 py-3",
-                    index < issues.length - 1
-                      ? "border-b"
-                      : "",
+                    index < issues.length - 1 ? "border-b" : "",
                   ].join(" ")}
                 >
                   <div
@@ -115,24 +111,18 @@ export default function DashboardIssues({
                         {issue.time}
                       </span>
 
-                      <span className="truncate text-sm">
-                        {issue.message}
-                      </span>
+                      <span className="truncate text-sm">{issue.message}</span>
                     </div>
                   </div>
 
                   <Badge
-                    variant={
-                      isError
-                        ? "destructive"
-                        : "warning"
-                    }
+                    variant={isError ? "destructive" : "warning"}
                     className="shrink-0"
                   >
                     {isError ? t("dashboard.error") : t("dashboard.warning")}
                   </Badge>
                 </div>
-              )
+              );
             })}
           </div>
         )}
@@ -141,10 +131,7 @@ export default function DashboardIssues({
       <div className="flex items-center justify-between gap-4 border-t bg-destructive/[0.03] px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-            <Square
-              className="size-3.5"
-              fill="currentColor"
-            />
+            <Square className="size-3.5" fill="currentColor" />
           </div>
 
           <div className="min-w-0">
@@ -165,13 +152,10 @@ export default function DashboardIssues({
           onClick={onStopAll}
           className="shrink-0"
         >
-          <Square
-            className="size-3.5"
-            fill="currentColor"
-          />
+          <Square className="size-3.5" fill="currentColor" />
           {t("dashboard.issues.stopAll")}
         </Button>
       </div>
     </div>
-  )
+  );
 }

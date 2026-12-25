@@ -1,15 +1,12 @@
-import { Button } from "@/components/ui/button"
-import { t } from "@/i18n"
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 interface Props {
-  onSave?: () => void
-  onReset?: () => void
+  onSave?: () => void;
+  onReset?: () => void;
 }
 
-export default function SettingsActions({
-  onSave,
-  onReset,
-}: Props) {
+export default function SettingsActions({ onSave, onReset }: Props) {
   return (
     <div className="flex gap-2">
       <Button variant="success" onClick={onSave} disabled>
@@ -20,5 +17,5 @@ export default function SettingsActions({
         {t("settings.actions.reset")}
       </Button>
     </div>
-  )
+  );
 }

@@ -5,26 +5,26 @@ import {
   Play,
   Radio,
   Square,
-} from "lucide-react"
+} from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
-import type { Scenario } from "@/types"
-import type { ScenarioValidation } from "@/hooks/useScenarios"
-import { t } from "@/i18n"
-import { toast } from "@/lib/toast"
-import { useRef, useState } from "react"
+import type { Scenario } from "@/types";
+import type { ScenarioValidation } from "@/hooks/useScenarios";
+import { t } from "@/i18n";
+import { toast } from "@/lib/toast";
+import { useRef, useState } from "react";
 
 interface Props {
-  scenario?: Scenario
-  playbackStatus?: string
-  onPlay: (id: string) => void | Promise<void>
-  onStop: () => void
-  onPause: () => void
-  onResume: () => void
-  onValidate: (scenario: Scenario) => ScenarioValidation
-  onNavigate: (page: string) => void
+  scenario?: Scenario;
+  playbackStatus?: string;
+  onPlay: (id: string) => void | Promise<void>;
+  onStop: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onValidate: (scenario: Scenario) => ScenarioValidation;
+  onNavigate: (page: string) => void;
 }
 
 export default function ScenarioQuickActions({
@@ -35,44 +35,60 @@ export default function ScenarioQuickActions({
   onPause,
   onResume,
   onValidate,
-  onNavigate
+  onNavigate,
 }: Props) {
-  const validation = scenario ? onValidate(scenario) : null
-  const canRun = Boolean(scenario) && scenario?.status === "active" && Boolean(validation?.valid)
-  const isThisScenario = Boolean(scenario && ["starting", "playing", "paused", "waiting"].includes(playbackStatus ?? ""))
-  const [isStarting, setIsStarting] = useState(false)
-  const startLock = useRef(false)
+  const validation = scenario ? onValidate(scenario) : null;
+  const canRun =
+    Boolean(scenario) &&
+    scenario?.status === "active" &&
+    Boolean(validation?.valid);
+  const isThisScenario = Boolean(
+    scenario &&
+    ["starting", "playing", "paused", "waiting"].includes(playbackStatus ?? ""),
+  );
+  const [isStarting, setIsStarting] = useState(false);
+  const startLock = useRef(false);
 
   const handlePlay = async () => {
-    if (!scenario || !validation || !canRun || startLock.current || isStarting || isThisScenario) return
+    if (
+      !scenario ||
+      !validation ||
+      !canRun ||
+      startLock.current ||
+      isStarting ||
+      isThisScenario
+    )
+      return;
 
     if (!validation.valid) {
       toast.error(t("scenarios.quickActions.cannotRun"), {
         description: validation.errors.join(" "),
-      })
-      return
+      });
+      return;
     }
 
-    startLock.current = true
-    setIsStarting(true)
+    startLock.current = true;
+    setIsStarting(true);
     try {
-      await onPlay(scenario.id)
+      await onPlay(scenario.id);
     } catch (error) {
       toast.error(t("scenarios.quickActions.cannotRun"), {
         description:
           error instanceof Error
             ? error.message
             : t("scenarios.errors.startFailed"),
-      })
+      });
     } finally {
-      startLock.current = false
-      setIsStarting(false)
+      startLock.current = false;
+      setIsStarting(false);
     }
-  }
+  };
 
   return (
     <aside className="w-full shrink-0 border-t bg-card p-3.5 xl:w-[210px] xl:border-l xl:border-t-0">
-      <div className="mb-3 text-sm font-semibold">{t("scenarios.quickActions.title")}</div>
+      <div className="mb-3 text-sm font-semibold">
+        {t("scenarios.quickActions.title")}
+      </div>
 
       <div className="space-y-2">
         <Button
@@ -92,7 +108,12 @@ export default function ScenarioQuickActions({
         </Button>
 
         {playbackStatus === "paused" ? (
-          <Button type="button" variant="outline" className="w-full justify-start" onClick={onResume}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full justify-start"
+            onClick={onResume}
+          >
             <Play className="size-4" />
             {t("common.resume")}
           </Button>
@@ -127,8 +148,8 @@ export default function ScenarioQuickActions({
           variant="outline"
           className="w-full justify-start gap-2.5"
           onClick={() => {
-            window.location.hash = "audio-device-settings"
-            onNavigate("settings")
+            window.location.hash = "audio-device-settings";
+            onNavigate("settings");
           }}
         >
           <Radio className="size-4" />
@@ -151,5 +172,5 @@ export default function ScenarioQuickActions({
         </>
       )}
     </aside>
-  )
+  );
 }

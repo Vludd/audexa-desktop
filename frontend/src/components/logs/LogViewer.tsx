@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react"
-import type { LogEntry } from "@/types"
-import { t } from "@/i18n"
+import { useEffect, useRef, useState } from "react";
+import type { LogEntry } from "@/types";
+import { t } from "@/i18n";
 
 interface Props {
-  logs: LogEntry[]
+  logs: LogEntry[];
 }
 
 const LEVEL_CLASS: Record<string, string> = {
@@ -11,50 +11,50 @@ const LEVEL_CLASS: Record<string, string> = {
   WARNING: "bg-amber-500/10 text-amber-400",
   ERROR: "bg-red-500/10 text-red-400",
   DEBUG: "bg-gray-500/10 text-gray-400",
-}
+};
 
 const MESSAGE_CLASS: Record<string, string> = {
   INFO: "text-slate-300",
   WARNING: "text-amber-400",
   ERROR: "text-red-400",
   DEBUG: "text-gray-400",
-}
+};
 
-const ROW_HEIGHT = 36
-const OVERSCAN = 8
+const ROW_HEIGHT = 36;
+const OVERSCAN = 8;
 
 export default function LogViewer({ logs }: Props) {
-  const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [scrollTop, setScrollTop] = useState(0)
-  const [viewportHeight, setViewportHeight] = useState(500)
-  const viewportRef = useRef<HTMLDivElement>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(500);
+  const viewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const viewport = viewportRef.current
-    if (!viewport) return
+    const viewport = viewportRef.current;
+    if (!viewport) return;
 
     const observer = new ResizeObserver(() => {
-      setViewportHeight(viewport.clientHeight)
-    })
+      setViewportHeight(viewport.clientHeight);
+    });
 
-    observer.observe(viewport)
-    setViewportHeight(viewport.clientHeight)
+    observer.observe(viewport);
+    setViewportHeight(viewport.clientHeight);
 
-    return () => observer.disconnect()
-  }, [])
+    return () => observer.disconnect();
+  }, []);
 
-  const maxScrollTop = Math.max(0, logs.length * ROW_HEIGHT - viewportHeight)
-  const effectiveScrollTop = Math.min(scrollTop, maxScrollTop)
+  const maxScrollTop = Math.max(0, logs.length * ROW_HEIGHT - viewportHeight);
+  const effectiveScrollTop = Math.min(scrollTop, maxScrollTop);
   const firstVisibleIndex = Math.max(
     0,
     Math.floor(effectiveScrollTop / ROW_HEIGHT) - OVERSCAN,
-  )
-  const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN * 2
+  );
+  const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN * 2;
   const lastVisibleIndex = Math.min(
     logs.length,
     firstVisibleIndex + visibleCount,
-  )
-  const visibleLogs = logs.slice(firstVisibleIndex, lastVisibleIndex)
+  );
+  const visibleLogs = logs.slice(firstVisibleIndex, lastVisibleIndex);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-slate-700 bg-[#0f1b2e] font-mono">
@@ -87,8 +87,8 @@ export default function LogViewer({ logs }: Props) {
           <div style={{ height: logs.length * ROW_HEIGHT }}>
             <div style={{ height: firstVisibleIndex * ROW_HEIGHT }} />
             {visibleLogs.map((entry, visibleIndex) => {
-              const index = firstVisibleIndex + visibleIndex
-              const expanded = expandedId === entry.id
+              const index = firstVisibleIndex + visibleIndex;
+              const expanded = expandedId === entry.id;
 
               return (
                 <div key={entry.id} className="relative h-9">
@@ -136,7 +136,7 @@ export default function LogViewer({ logs }: Props) {
                     </pre>
                   )}
                 </div>
-              )
+              );
             })}
             <div
               style={{
@@ -151,5 +151,5 @@ export default function LogViewer({ logs }: Props) {
         )}
       </div>
     </div>
-  )
+  );
 }

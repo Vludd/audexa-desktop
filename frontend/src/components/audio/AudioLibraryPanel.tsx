@@ -1,20 +1,14 @@
-import { useMemo, useState } from "react"
-import type { BackendConnectionState } from "@/api/client"
+import { useMemo, useState } from "react";
+import type { BackendConnectionState } from "@/api/client";
 
-import {
-  Loader2,
-  Plus,
-  RotateCcw,
-  Upload,
-  X,
-} from "lucide-react"
+import { Loader2, Plus, RotateCcw, Upload, X } from "lucide-react";
 
-import { t } from "@/i18n"
-import AudioToolbar, { ALL_FILE_TYPES } from "@/components/audio/AudioToolbar"
-import AudioTable from "@/components/audio/AudioTable"
-import AudioPlayer from "@/components/audio/AudioPlayer"
+import { t } from "@/i18n";
+import AudioToolbar, { ALL_FILE_TYPES } from "@/components/audio/AudioToolbar";
+import AudioTable from "@/components/audio/AudioTable";
+import AudioPlayer from "@/components/audio/AudioPlayer";
 
-import ConfirmDialog from "@/components/ui/confirm-dialog"
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -22,38 +16,37 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
-import { useConfirm } from "@/hooks/useConfirm"
-import { useAudioFiles } from "@/hooks/useAudioFiles"
-import { useFilePicker } from "@/hooks/useFilePicker"
+import { useConfirm } from "@/hooks/useConfirm";
+import { useAudioFiles } from "@/hooks/useAudioFiles";
+import { useFilePicker } from "@/hooks/useFilePicker";
 
 interface Props {
-  connectionState: BackendConnectionState
-  onRetry?: () => void
+  connectionState: BackendConnectionState;
+  onRetry?: () => void;
 }
 
 export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
-  const audio = useAudioFiles({})
+  const audio = useAudioFiles({});
 
   const filePicker = useFilePicker({
     accept: [".mp3", ".wav"],
     multiple: true,
     onPick: (files) => void audio.addFiles(files),
-  })
-  const confirm = useConfirm()
-  const backendUnavailable = connectionState !== "online"
-  const controlsBlocked = backendUnavailable || audio.isLoading || audio.error != null
+  });
+  const confirm = useConfirm();
+  const backendUnavailable = connectionState !== "online";
+  const controlsBlocked =
+    backendUnavailable || audio.isLoading || audio.error != null;
 
-  const [renameFileId, setRenameFileId] = useState<
-    string | null
-  >(null)
+  const [renameFileId, setRenameFileId] = useState<string | null>(null);
 
-  const [renameName, setRenameName] = useState("")
-  const [viewGrid, setViewGrid] = useState(true)
-  const [fileTypeFilter, setFileTypeFilter] = useState(ALL_FILE_TYPES)
+  const [renameName, setRenameName] = useState("");
+  const [viewGrid, setViewGrid] = useState(true);
+  const [fileTypeFilter, setFileTypeFilter] = useState(ALL_FILE_TYPES);
 
   const fileTypes = useMemo(
     () =>
@@ -65,10 +58,10 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
         ),
       ).sort(),
     [audio.files],
-  )
+  );
   const activeFileTypeFilter = fileTypes.includes(fileTypeFilter)
     ? fileTypeFilter
-    : ALL_FILE_TYPES
+    : ALL_FILE_TYPES;
   const visibleFiles = useMemo(
     () =>
       audio.filteredFiles.filter(
@@ -77,52 +70,43 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
           file.format.trim().toUpperCase() === activeFileTypeFilter,
       ),
     [audio.filteredFiles, activeFileTypeFilter],
-  )
+  );
 
-  const renameFile = audio.files.find(
-    (file) => file.id === renameFileId,
-  )
+  const renameFile = audio.files.find((file) => file.id === renameFileId);
 
   const handleRename = (id: string) => {
-    if (controlsBlocked) return
+    if (controlsBlocked) return;
 
-    const file = audio.files.find(
-      (item) => item.id === id,
-    )
+    const file = audio.files.find((item) => item.id === id);
 
     if (!file) {
-      return
+      return;
     }
 
-    setRenameFileId(id)
-    setRenameName(file.name)
-  }
+    setRenameFileId(id);
+    setRenameName(file.name);
+  };
 
   const handleRenameSubmit = async () => {
     if (controlsBlocked || !renameFileId) {
-      return
+      return;
     }
 
-    const success = await audio.renameFile(
-      renameFileId,
-      renameName,
-    )
+    const success = await audio.renameFile(renameFileId, renameName);
 
     if (success) {
-      setRenameFileId(null)
-      setRenameName("")
+      setRenameFileId(null);
+      setRenameName("");
     }
-  }
+  };
 
   const handleDelete = (id: string) => {
-    if (controlsBlocked) return
+    if (controlsBlocked) return;
 
-    const file = audio.files.find(
-      (item) => item.id === id,
-    )
+    const file = audio.files.find((item) => item.id === id);
 
     if (!file) {
-      return
+      return;
     }
 
     confirm.confirm({
@@ -134,18 +118,18 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
       cancelLabel: t("common.cancel"),
       variant: "destructive",
       onConfirm: async () => {
-        await audio.deleteFile(id)
+        await audio.deleteFile(id);
       },
-    })
-  }
+    });
+  };
 
   const handleDeleteSelected = () => {
-    if (controlsBlocked) return
+    if (controlsBlocked) return;
 
-    const count = audio.selectedIds.length
+    const count = audio.selectedIds.length;
 
     if (!count) {
-      return
+      return;
     }
 
     confirm.confirm({
@@ -157,14 +141,18 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
       cancelLabel: t("common.cancel"),
       variant: "destructive",
       onConfirm: async () => {
-        await audio.deleteSelectedFiles()
+        await audio.deleteSelectedFiles();
       },
-    })
-  }
+    });
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div inert={controlsBlocked} aria-disabled={controlsBlocked || undefined} className="shrink-0">
+      <div
+        inert={controlsBlocked}
+        aria-disabled={controlsBlocked || undefined}
+        className="shrink-0"
+      >
         <AudioToolbar
           query={audio.query}
           onQueryChange={audio.setQuery}
@@ -172,9 +160,14 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
           fileTypeFilter={activeFileTypeFilter}
           onFileTypeFilterChange={setFileTypeFilter}
           fileCount={audio.files.length}
-          storageBytes={audio.files.reduce((total, file) => total + file.size, 0)}
+          storageBytes={audio.files.reduce(
+            (total, file) => total + file.size,
+            0,
+          )}
           viewGrid={viewGrid}
-          onAdd={() => { if (!controlsBlocked) void filePicker.open() }}
+          onAdd={() => {
+            if (!controlsBlocked) void filePicker.open();
+          }}
           onViewChange={setViewGrid}
           isAddPending={filePicker.isOpening}
           selectedCount={audio.selectedIds.length}
@@ -183,20 +176,35 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
         />
       </div>
 
-      {connectionState === "online" && (audio.isLoading || audio.error != null) && (
-        <div role="status" className="mx-4 mt-2 flex shrink-0 items-center gap-3 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1">
-            {audio.error ? t("common.audioFilesRefreshFailed") : t("common.audioFilesLoading")}{" "}
-            {t("common.backendControlsBlocked")}
-          </span>
-          {audio.error && (
-            <Button type="button" size="sm" variant="outline" disabled={audio.isLoading} onClick={() => { onRetry?.(); void audio.reload() }}>
-              <RotateCcw className="size-3.5" />
-              {t("common.retryLoading")}
-            </Button>
-          )}
-        </div>
-      )}
+      {connectionState === "online" &&
+        (audio.isLoading || audio.error != null) && (
+          <div
+            role="status"
+            className="mx-4 mt-2 flex shrink-0 items-center gap-3 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground"
+          >
+            <span className="min-w-0 flex-1">
+              {audio.error
+                ? t("common.audioFilesRefreshFailed")
+                : t("common.audioFilesLoading")}{" "}
+              {t("common.backendControlsBlocked")}
+            </span>
+            {audio.error && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={audio.isLoading}
+                onClick={() => {
+                  onRetry?.();
+                  void audio.reload();
+                }}
+              >
+                <RotateCcw className="size-3.5" />
+                {t("common.retryLoading")}
+              </Button>
+            )}
+          </div>
+        )}
 
       <input {...filePicker.inputProps} disabled={controlsBlocked} />
 
@@ -204,10 +212,18 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
         className="relative min-h-0 flex-1 overflow-auto p-4"
         inert={controlsBlocked}
         aria-disabled={controlsBlocked || undefined}
-        onDragEnter={(event) => { if (!controlsBlocked) audio.handleDragEnter(event) }}
-        onDragOver={(event) => { if (!controlsBlocked) audio.handleDragOver(event) }}
-        onDragLeave={(event) => { if (!controlsBlocked) audio.handleDragLeave(event) }}
-        onDrop={(event) => { if (!controlsBlocked) audio.handleDrop(event) }}
+        onDragEnter={(event) => {
+          if (!controlsBlocked) audio.handleDragEnter(event);
+        }}
+        onDragOver={(event) => {
+          if (!controlsBlocked) audio.handleDragOver(event);
+        }}
+        onDragLeave={(event) => {
+          if (!controlsBlocked) audio.handleDragLeave(event);
+        }}
+        onDrop={(event) => {
+          if (!controlsBlocked) audio.handleDrop(event);
+        }}
       >
         {audio.isDragging && (
           <div className="absolute inset-4 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-background/95 backdrop-blur-sm">
@@ -216,9 +232,7 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
                 <Upload className="size-5" />
               </div>
 
-              <span className="font-medium">
-                {t("audio.import.drop")}
-              </span>
+              <span className="font-medium">{t("audio.import.drop")}</span>
 
               <span className="text-sm text-muted-foreground">
                 {t("audio.import.supported")}
@@ -238,10 +252,7 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
           <div className="overflow-hidden rounded-lg border bg-card">
             <div className="divide-y">
               {Array.from({ length: 5 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="flex h-14 items-center gap-4 px-4"
-                >
+                <div key={index} className="flex h-14 items-center gap-4 px-4">
                   <div className="size-4 animate-pulse rounded bg-muted" />
                   <div className="size-7 animate-pulse rounded-full bg-muted" />
                   <div className="h-4 w-52 animate-pulse rounded bg-muted" />
@@ -348,7 +359,11 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
         )}
       </div>
 
-      <div className="shrink-0 bg-background" inert={controlsBlocked} aria-disabled={controlsBlocked || undefined}>
+      <div
+        className="shrink-0 bg-background"
+        inert={controlsBlocked}
+        aria-disabled={controlsBlocked || undefined}
+      >
         <AudioPlayer
           file={audio.currentFile}
           isPlaying={audio.isPlaying}
@@ -370,7 +385,7 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
         open={confirm.open && !controlsBlocked}
         onOpenChange={(open) => {
           if (!open) {
-            confirm.close()
+            confirm.close();
           }
         }}
         title={confirm.options?.title ?? ""}
@@ -386,16 +401,14 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
         open={renameFileId !== null && !controlsBlocked}
         onOpenChange={(open) => {
           if (!open) {
-            setRenameFileId(null)
-            setRenameName("")
+            setRenameFileId(null);
+            setRenameName("");
           }
         }}
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              {t("audio.rename.title")}
-            </DialogTitle>
+            <DialogTitle>{t("audio.rename.title")}</DialogTitle>
 
             <DialogDescription>
               {t("audio.rename.description")}
@@ -403,25 +416,20 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
           </DialogHeader>
 
           <div className="space-y-2">
-            <label
-              htmlFor="audio-file-name"
-              className="text-sm font-medium"
-            >
+            <label htmlFor="audio-file-name" className="text-sm font-medium">
               {t("audio.rename.name")}
             </label>
 
             <Input
               id="audio-file-name"
               value={renameName}
-              onChange={(event) =>
-                setRenameName(event.target.value)
-              }
+              onChange={(event) => setRenameName(event.target.value)}
               placeholder={t("audio.rename.placeholder")}
               autoFocus
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
-                  event.preventDefault()
-                  void handleRenameSubmit()
+                  event.preventDefault();
+                  void handleRenameSubmit();
                 }
               }}
             />
@@ -439,8 +447,8 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
             <Button
               variant="outline"
               onClick={() => {
-                setRenameFileId(null)
-                setRenameName("")
+                setRenameFileId(null);
+                setRenameName("");
               }}
               disabled={controlsBlocked || audio.isRenaming}
             >
@@ -449,10 +457,7 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
 
             <Button
               onClick={() => void handleRenameSubmit()}
-              disabled={
-                audio.isRenaming ||
-                !renameName.trim()
-              }
+              disabled={audio.isRenaming || !renameName.trim()}
             >
               {audio.isRenaming ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -464,5 +469,5 @@ export default function AudioLibraryPanel({ connectionState, onRetry }: Props) {
         </DialogContent>
       </Dialog>
     </div>
-  )
+  );
 }

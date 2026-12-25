@@ -1,11 +1,11 @@
-import { Unlink, Wifi, WifiOff } from "lucide-react"
+import { Unlink, Wifi, WifiOff } from "lucide-react";
 
-import { t } from "@/i18n"
+import { t } from "@/i18n";
 
 export default function MediaHostStatus({ status }: { status: string }) {
-  const normalizedStatus = status.toLowerCase()
-  const online = normalizedStatus === "online"
-  const disabled = normalizedStatus === "disabled"
+  const normalizedStatus = status.toLowerCase();
+  const online = normalizedStatus === "online";
+  const disabled = normalizedStatus === "disabled";
 
   return (
     <span
@@ -24,5 +24,5 @@ export default function MediaHostStatus({ status }: { status: string }) {
           ? t("common.online")
           : t("common.offline")}
     </span>
-  )
+  );
 }

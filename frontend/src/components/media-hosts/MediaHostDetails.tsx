@@ -1,6 +1,6 @@
-import type { MediaHost } from "@/api/mediaHosts"
-import { t } from "@/i18n"
-import { formatLastSeen } from "@/lib/mediaHosts"
+import type { MediaHost } from "@/api/mediaHosts";
+import { t } from "@/i18n";
+import { formatLastSeen } from "@/lib/mediaHosts";
 
 export default function MediaHostDetails({ host }: { host: MediaHost }) {
   return (
@@ -24,5 +24,5 @@ export default function MediaHostDetails({ host }: { host: MediaHost }) {
         </strong>
       </span>
     </div>
-  )
+  );
 }

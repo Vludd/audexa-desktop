@@ -1,17 +1,17 @@
-import { Monitor, Moon, Paintbrush, Sun } from "lucide-react"
+import { Monitor, Moon, Paintbrush, Sun } from "lucide-react";
 
-import { cn } from "@/lib/utils"
-import { useTheme, type Theme } from "@/components/ThemeContext"
-import { t } from "@/i18n"
+import { cn } from "@/lib/utils";
+import { useTheme, type Theme } from "@/components/ThemeContext";
+import { t } from "@/i18n";
 
 const THEMES: { value: Theme; Icon: typeof Sun }[] = [
   { value: "light", Icon: Sun },
   { value: "dark", Icon: Moon },
   { value: "system", Icon: Monitor },
-]
+];
 
 export default function ThemeSettings() {
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme();
 
   return (
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card px-4 py-3">
@@ -56,5 +56,5 @@ export default function ThemeSettings() {
         ))}
       </div>
     </section>
-  )
+  );
 }

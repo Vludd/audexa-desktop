@@ -1,7 +1,7 @@
-import { Loader2, Pause, Play } from "lucide-react"
+import { Loader2, Pause, Play } from "lucide-react";
 
-import type { AudioFile } from "@/types"
-import { t } from "@/i18n"
+import type { AudioFile } from "@/types";
+import { t } from "@/i18n";
 
 import {
   Table,
@@ -10,42 +10,42 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Slider } from "@/components/ui/slider"
-import { formatTime, getProgress } from "@/lib/audio"
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Slider } from "@/components/ui/slider";
+import { formatTime, getProgress } from "@/lib/audio";
 
-import AudioFileActions from "./AudioFileActions"
+import AudioFileActions from "./AudioFileActions";
 
 interface Props {
-  files: AudioFile[]
-  viewGrid: boolean
-  selected: string | null
-  selectedIds: string[]
-  currentFileId: string | null
-  isPlaying: boolean
-  isPlayPending: boolean
-  currentTime: number
-  duration: number
+  files: AudioFile[];
+  viewGrid: boolean;
+  selected: string | null;
+  selectedIds: string[];
+  currentFileId: string | null;
+  isPlaying: boolean;
+  isPlayPending: boolean;
+  currentTime: number;
+  duration: number;
 
-  onSelect: (id: string) => void
-  onToggleSelection: (id: string) => void
-  onToggleSelectAll: () => void
-  onTogglePlay: (id: string) => void
-  onRename: (id: string) => void
-  onDelete: (id: string) => void
-  onGainPreview: (id: string, gainDb: number) => void
-  onGainCommit: (id: string, gainDb: number) => void
+  onSelect: (id: string) => void;
+  onToggleSelection: (id: string) => void;
+  onToggleSelectAll: () => void;
+  onTogglePlay: (id: string) => void;
+  onRename: (id: string) => void;
+  onDelete: (id: string) => void;
+  onGainPreview: (id: string, gainDb: number) => void;
+  onGainCommit: (id: string, gainDb: number) => void;
 }
 
 function fmtSize(bytes: number) {
   if (!bytes) {
-    return "—"
+    return "—";
   }
 
-  return `${(bytes / 1024 / 1024).toFixed(1)} ${t("units.megabyte")}`
+  return `${(bytes / 1024 / 1024).toFixed(1)} ${t("units.megabyte")}`;
 }
 
 function AudioTiles({
@@ -67,9 +67,9 @@ function AudioTiles({
   onGainCommit,
 }: Omit<Props, "viewGrid">) {
   const allSelected =
-    files.length > 0 && files.every((file) => selectedIds.includes(file.id))
+    files.length > 0 && files.every((file) => selectedIds.includes(file.id));
   const someSelected =
-    files.some((file) => selectedIds.includes(file.id)) && !allSelected
+    files.some((file) => selectedIds.includes(file.id)) && !allSelected;
 
   return (
     <div className="space-y-3">
@@ -90,15 +90,15 @@ function AudioTiles({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {files.map((file) => {
-          const isCurrent = currentFileId === file.id
-          const isChecked = selectedIds.includes(file.id)
-          const playbackDuration = duration || file.duration || 0
+          const isCurrent = currentFileId === file.id;
+          const isChecked = selectedIds.includes(file.id);
+          const playbackDuration = duration || file.duration || 0;
           const showPlaybackProgress =
-            isCurrent && (isPlaying || isPlayPending || currentTime > 0)
+            isCurrent && (isPlaying || isPlayPending || currentTime > 0);
           const fileDuration =
             Number.isFinite(file.duration) && file.duration >= 0
               ? formatTime(file.duration)
-              : "—"
+              : "—";
 
           return (
             <div
@@ -227,8 +227,8 @@ function AudioTiles({
                   }
                   disabled={isCurrent && isPlayPending}
                   onClick={(event) => {
-                    event.stopPropagation()
-                    onTogglePlay(file.id)
+                    event.stopPropagation();
+                    onTogglePlay(file.id);
                   }}
                 >
                   {isCurrent && isPlayPending ? (
@@ -251,15 +251,15 @@ function AudioTiles({
                     max={12}
                     step={1}
                     onValueChange={(value) => {
-                      const gainDb = Array.isArray(value) ? value[0] : value
+                      const gainDb = Array.isArray(value) ? value[0] : value;
                       if (typeof gainDb === "number") {
-                        onGainPreview(file.id, gainDb)
+                        onGainPreview(file.id, gainDb);
                       }
                     }}
                     onValueCommitted={(value) => {
-                      const gainDb = Array.isArray(value) ? value[0] : value
+                      const gainDb = Array.isArray(value) ? value[0] : value;
                       if (typeof gainDb === "number") {
-                        onGainCommit(file.id, gainDb)
+                        onGainCommit(file.id, gainDb);
                       }
                     }}
                     aria-label={t("audio.table.gainFor", {
@@ -274,11 +274,11 @@ function AudioTiles({
                 </div>
               </div>
             </div>
-          )
+          );
         })}
       </div>
     </div>
-  )
+  );
 }
 
 export default function AudioTable({
@@ -301,10 +301,10 @@ export default function AudioTable({
   onGainCommit,
 }: Props) {
   const allSelected =
-    files.length > 0 && files.every((file) => selectedIds.includes(file.id))
+    files.length > 0 && files.every((file) => selectedIds.includes(file.id));
 
   const someSelected =
-    files.some((file) => selectedIds.includes(file.id)) && !allSelected
+    files.some((file) => selectedIds.includes(file.id)) && !allSelected;
 
   if (viewGrid) {
     return (
@@ -326,7 +326,7 @@ export default function AudioTable({
         onGainPreview={onGainPreview}
         onGainCommit={onGainCommit}
       />
-    )
+    );
   }
 
   return (
@@ -363,12 +363,12 @@ export default function AudioTable({
 
         <TableBody>
           {files.map((file) => {
-            const isCurrent = currentFileId === file.id
+            const isCurrent = currentFileId === file.id;
             const showPlaybackProgress =
-              isCurrent && (isPlaying || isPlayPending || currentTime > 0)
-            const playbackDuration = duration || file.duration || 0
+              isCurrent && (isPlaying || isPlayPending || currentTime > 0);
+            const playbackDuration = duration || file.duration || 0;
 
-            const isChecked = selectedIds.includes(file.id)
+            const isChecked = selectedIds.includes(file.id);
 
             return (
               <TableRow
@@ -520,15 +520,15 @@ export default function AudioTable({
                       max={12}
                       step={1}
                       onValueChange={(value) => {
-                        const gainDb = Array.isArray(value) ? value[0] : value
+                        const gainDb = Array.isArray(value) ? value[0] : value;
                         if (typeof gainDb === "number") {
-                          onGainPreview(file.id, gainDb)
+                          onGainPreview(file.id, gainDb);
                         }
                       }}
                       onValueCommitted={(value) => {
-                        const gainDb = Array.isArray(value) ? value[0] : value
+                        const gainDb = Array.isArray(value) ? value[0] : value;
                         if (typeof gainDb === "number") {
-                          onGainCommit(file.id, gainDb)
+                          onGainCommit(file.id, gainDb);
                         }
                       }}
                       aria-label={t("audio.table.gainFor", {
@@ -550,10 +550,10 @@ export default function AudioTable({
                   />
                 </TableCell>
               </TableRow>
-            )
+            );
           })}
         </TableBody>
       </Table>
     </div>
-  )
+  );
 }

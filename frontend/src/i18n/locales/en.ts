@@ -1,7 +1,7 @@
-import type { TranslationTree } from "../types"
-import { ru } from "./ru"
+import type { TranslationTree } from "../types";
+import { ru } from "./ru";
 
-type Widen<T> = T extends string ? string : { [K in keyof T]: Widen<T[K]> }
+type Widen<T> = T extends string ? string : { [K in keyof T]: Widen<T[K]> };
 
 export const en: Widen<typeof ru> = {
   language: {
@@ -48,7 +48,8 @@ export const en: Widen<typeof ru> = {
     closeNotification: "Dismiss notification",
     backendUnavailable: "Backend is unavailable.",
     backendReconnecting: "Reconnecting to the backend.",
-    backendControlsBlocked: "Some features are unavailable. The last loaded data remains on screen.",
+    backendControlsBlocked:
+      "Some features are unavailable. The last loaded data remains on screen.",
     retryLoading: "Retry loading",
     unknownError: "Unknown error",
     secondsShort: "s",
@@ -146,6 +147,11 @@ export const en: Widen<typeof ru> = {
       title: "Media Hosts",
       subtitle: "Playback computers and connected displays",
     },
+    integrations: {
+      title: "Integrations",
+      subtitle:
+        "External APIs, operation catalog, and manual request execution",
+    },
     mediaLibrary: {
       title: "Media Library",
       subtitle: "Manage the system audio and video assets",
@@ -187,21 +193,25 @@ export const en: Widen<typeof ru> = {
         gain: "Could not change the video audio gain",
         delete: "Could not delete the video",
       },
-      confirmDelete: "Delete “{name}” from the video library? This cannot be undone.",
+      confirmDelete:
+        "Delete “{name}” from the video library? This cannot be undone.",
       dragDrop: {
         title: "Drop video files here",
         formats: "MP4, MKV, MOV, AVI, WebM, and MPEG",
       },
       loading: "Loading video library...",
       empty: "The video library is empty",
-      emptyDescription: "Add video files or drop them here. They will be stored in Audexa.",
+      emptyDescription:
+        "Add video files or drop them here. They will be stored in Audexa.",
       noResults: "No videos found",
-      noResultsDescription: "Try changing the search query or file type filter.",
+      noResultsDescription:
+        "Try changing the search query or file type filter.",
       chooseFiles: "Choose files",
       preview: {
         open: "Preview “{name}”",
         playbackError: "This video could not be played.",
-        formatHint: "The browser may not support this container or video codec. For best compatibility, use MP4 with H.264 video and AAC audio.",
+        formatHint:
+          "The browser may not support this container or video codec. For best compatibility, use MP4 with H.264 video and AAC audio.",
         duration: "Duration",
         resolution: "Resolution",
         size: "Size",
@@ -225,7 +235,8 @@ export const en: Widen<typeof ru> = {
     selected: "Selected",
     notSelected: "Not selected",
     selectedCount: "selected",
-    displaySelectionHint: "Choose the displays where this agent can output video.",
+    displaySelectionHint:
+      "Choose the displays where this agent can output video.",
     displaySelectionApplyHint: "Changes are applied by the agent after saving.",
     saveSelection: "Save selection",
     savingSelection: "Saving...",
@@ -242,7 +253,8 @@ export const en: Widen<typeof ru> = {
     loadError: "Failed to load media hosts",
     noSearchResults: "No results found",
     empty: "No media hosts connected yet",
-    emptyDescription: "Start Audexa Media Agent on a playback computer. Connected hosts will appear here automatically.",
+    emptyDescription:
+      "Start Audexa Media Agent on a playback computer. Connected hosts will appear here automatically.",
     actions: {
       rename: "Rename",
       name: "Media Host name",
@@ -250,7 +262,8 @@ export const en: Widen<typeof ru> = {
       unpair: "Unpair agent",
       unpaired: "Unpaired",
       delete: "Delete record",
-      revokeConfirm: "Unpair “{name}”? The agent will lose access to this backend.",
+      revokeConfirm:
+        "Unpair “{name}”? The agent will lose access to this backend.",
       deleteConfirm: "Delete “{name}” and its displays? This cannot be undone.",
       actionError: "The operation failed.",
     },
@@ -266,7 +279,8 @@ export const en: Widen<typeof ru> = {
       creating: "Creating...",
       createCode: "Create code",
       codeTitle: "One-time pairing code",
-      codeHint: "Valid for 5 minutes. Share this code with the Media Agent user.",
+      codeHint:
+        "Valid for 5 minutes. Share this code with the Media Agent user.",
       codeCopyHint: "Click to copy the code to the clipboard",
       copyCode: "Copy code",
       close: "Close",
@@ -306,10 +320,76 @@ export const en: Widen<typeof ru> = {
       videoLibraryLoading: "Loading video library...",
       videoLibrarySelect: "Select a video...",
       videoLibraryEmpty: "The video library is empty",
-      videoLibraryCacheHint: "Before playback, the Agent will download the video to the local cache and verify its checksum.",
+      videoLibraryCacheHint:
+        "Before playback, the Agent will download the video to the local cache and verify its checksum.",
       videoGain: "Video audio gain: {gain} dB",
       videoGainControl: "Video audio gain for {name}",
     },
+  },
+  integrations: {
+    connections: "Connections",
+    count: "Integrations: {count}",
+    refresh: "Refresh",
+    add: "Add",
+    loading: "Loading…",
+    emptyTitle: "No integrations yet",
+    emptyDescription: "Add an external API address to create operations.",
+    addIntegration: "Add integration",
+    editIntegration: "Edit integration",
+    newIntegration: "New integration",
+    name: "Name",
+    operationNamePlaceholder: "Get status",
+    baseUrl: "Base URL",
+    defaultTimeout: "Default timeout, ms",
+    integrationEnabled: "Integration enabled",
+    description: "Description",
+    descriptionPlaceholder: "Purpose of this connection",
+    cancel: "Cancel",
+    save: "Save",
+    enabled: "Enabled",
+    disabled: "Disabled",
+    timeout: "Timeout: {timeout} ms",
+    operationCount: "Operations: {count}",
+    duration: "{duration} ms",
+    edit: "Edit",
+    delete: "Delete",
+    apiOperations: "API operations",
+    operationsDescription: "Request templates for this connection",
+    addOperation: "Add operation",
+    noOperations: "No operations yet. Add the first operation to test the API.",
+    deleteIntegrationConfirm: {
+      title: "Delete integration?",
+      description:
+        "“{name}” and its operations will be deleted. This action cannot be undone.",
+    },
+    deleteOperationConfirm: {
+      title: "Delete operation?",
+      description: "“{name}” will be deleted. This action cannot be undone.",
+    },
+    newOperation: "New operation",
+    editOperation: "Edit operation",
+    method: "Method",
+    pathTemplate: "Path template",
+    headersJson: "Headers JSON",
+    bodyTemplateJson: "Body template JSON",
+    operationTimeout: "Operation timeout, ms",
+    integrationDefault: "Use integration default",
+    operationEnabled: "Operation enabled",
+    saveOperation: "Save operation",
+    testOperation: "Test operation: {name}",
+    currentSession: "Requests are sent using the current Audexa user session.",
+    parameters: "Request parameters (JSON object)",
+    parametersMustBeObject: "Parameters must be a JSON object.",
+    requestWarning:
+      "Warning: a GET request may also change equipment state, depending on the external API. The request is sent once with no automatic retries. Substitutions:",
+    executing: "Executing…",
+    execute: "Execute request",
+    success: "Success",
+    error: "Error",
+    emptyResponse: "(empty response)",
+    chooseIntegration: "Select an integration",
+    chooseIntegrationDescription:
+      "Its API operations, settings, and test request results will appear here.",
   },
   schedule: {
     loading: "Loading schedule…",
@@ -317,7 +397,8 @@ export const en: Widen<typeof ru> = {
       started: 'Scenario "{name}" started',
       startFailed: "Failed to start scenario",
       invalid: "Schedule is invalid",
-      linkedScenarioNotFound: "The scenario linked to this schedule was not found.",
+      linkedScenarioNotFound:
+        "The scenario linked to this schedule was not found.",
       ready: "Schedule is ready to run",
       readyDescription: 'Scenario "{name}" passed validation.',
       notReady: "Schedule is not ready",
@@ -398,7 +479,8 @@ export const en: Widen<typeof ru> = {
     },
     confirmDelete: {
       title: "Delete schedule?",
-      description: 'The "{scenario}" schedule at {time} will be deleted. This action cannot be undone.',
+      description:
+        'The "{scenario}" schedule at {time} will be deleted. This action cannot be undone.',
     },
   },
 
@@ -471,13 +553,16 @@ export const en: Widen<typeof ru> = {
       deleted: "Room deleted",
       deletedDescription: 'Room "{name}" has been deleted.',
       deleteFailed: "Could not delete room",
-      deleteUsedByScenario: "This room is used by one or more scenarios. Remove it from those scenario steps, then try again.",
+      deleteUsedByScenario:
+        "This room is used by one or more scenarios. Remove it from those scenario steps, then try again.",
       duplicated: "Room duplicated",
       duplicatedDescription: 'A copy of room "{name}" has been created.',
       playUnavailable: "Rooms cannot be started individually",
-      playUnavailableDescription: "Start a scenario or its schedule to begin playback.",
+      playUnavailableDescription:
+        "Start a scenario or its schedule to begin playback.",
       stopUnavailable: "Rooms cannot be stopped individually",
-      stopUnavailableDescription: "Stop the entire scenario or skip the current step on the dashboard.",
+      stopUnavailableDescription:
+        "Stop the entire scenario or skip the current step on the dashboard.",
       pauseFailed: "Failed to pause playback",
       stopFailed: "Failed to stop playback",
     },
@@ -602,7 +687,8 @@ export const en: Widen<typeof ru> = {
     },
     confirmDelete: {
       title: "Delete scenario?",
-      description: 'Scenario "{name}" will be deleted. This action cannot be undone.',
+      description:
+        'Scenario "{name}" will be deleted. This action cannot be undone.',
     },
     list: {
       title: "Scenario list",
@@ -655,7 +741,8 @@ export const en: Widen<typeof ru> = {
       additional: "Additional options",
 
       stopPrevious: "Stop the previous scenario",
-      stopPreviousDescription: "When disabled, the scenario can run alongside active sessions. If a required room is occupied, that step waits until the room is released.",
+      stopPreviousDescription:
+        "When disabled, the scenario can run alongside active sessions. If a required room is occupied, that step waits until the room is released.",
     },
     steps: {
       stepType: "Step type",
@@ -667,14 +754,19 @@ export const en: Widen<typeof ru> = {
       chooseApiOperation: "Select an operation",
       apiOperationsLoading: "Loading operations…",
       apiOperationsLoadFailed: "Failed to load the integrations catalog.",
-      apiOperationsEmpty: "No enabled operations. Create an operation in the Integrations section first.",
-      apiOperationUnavailable: "This operation is unavailable or disabled. Select another operation.",
-      videoAudioSeparateSourceHint: "A separate audio source is selected. The video soundtrack is muted.",
+      apiOperationsEmpty:
+        "No enabled operations. Create an operation in the Integrations section first.",
+      apiOperationUnavailable:
+        "This operation is unavailable or disabled. Select another operation.",
+      videoAudioSeparateSourceHint:
+        "A separate audio source is selected. The video soundtrack is muted.",
       apiNoDescription: "No description provided",
       apiParametersJson: "Request parameters (JSON object)",
-      apiParametersHint: "Parameters are substituted into operation templates such as {{param}}. Configure the method, URL and request body in Integrations.",
+      apiParametersHint:
+        "Parameters are substituted into operation templates such as {{param}}. Configure the method, URL and request body in Integrations.",
       emptyTitle: "This scenario has no steps yet",
-      emptyDescription: "Add an audio file, video file or API request to build a sequence.",
+      emptyDescription:
+        "Add an audio file, video file or API request to build a sequence.",
       step: "Step",
       room: "Room",
       audioFile: "Audio file",
@@ -709,7 +801,8 @@ export const en: Widen<typeof ru> = {
       displayRequired: "select a display on the selected Media Host.",
       videoRequired: "select a video file.",
       audioCannotContainVideo: "audio steps cannot contain a video file.",
-      videoMustBeMutedWithSeparateAudio: "mute the video soundtrack when a separate audio file is selected.",
+      videoMustBeMutedWithSeparateAudio:
+        "mute the video soundtrack when a separate audio file is selected.",
       videoUnavailable: "video file is unavailable.",
       videoDurationUnknown: "video duration is unknown.",
       audioUnavailableStep: "audio file is unavailable.",
@@ -729,7 +822,8 @@ export const en: Widen<typeof ru> = {
       languageRoomLabel: "{language} · room speakers",
       primaryAudio: "Primary audio",
       notSelected: "Not selected",
-      languageRoutingHint: "The selected primary version will play through the room speakers. The other two will be routed to the corresponding Transmitters. Non-primary languages are sent only to enabled, configured Transmitter outputs.",
+      languageRoutingHint:
+        "The selected primary version will play through the room speakers. The other two will be routed to the corresponding Transmitters. Non-primary languages are sent only to enabled, configured Transmitter outputs.",
     },
     quickActions: {
       title: "Quick launch",
@@ -747,11 +841,14 @@ export const en: Widen<typeof ru> = {
       stepRequired: "Add at least one step.",
       roomRequired: "Step {number}: no room selected.",
       roomUnavailable: "Step {number}: the selected room is unavailable.",
-      roomOutputRequired: "Step {number}: no audio output is assigned to the selected room.",
+      roomOutputRequired:
+        "Step {number}: no audio output is assigned to the selected room.",
       roomOutputHint: "No output is assigned to this room in audio settings.",
-      outputMappingUnavailable: "Unable to verify audio output mappings. Check audio settings and the backend connection.",
+      outputMappingUnavailable:
+        "Unable to verify audio output mappings. Check audio settings and the backend connection.",
       audioRequired: "Step {number}: no audio file selected.",
-      audioUnavailable: "Step {number}: the selected audio file is unavailable.",
+      audioUnavailable:
+        "Step {number}: the selected audio file is unavailable.",
       volumeRange: "Step {number}: volume must be between 0 and 100%.",
       delayNonnegative: "Step {number}: delay cannot be negative.",
       durationRequired: "Step {number}: audio duration is unknown.",
@@ -828,14 +925,29 @@ export const en: Widen<typeof ru> = {
       errorTitle: "Playback stopped due to an error",
       errorDescription: "Check the audio device and output configuration.",
       delayCountdown: "Step starts in {seconds} s.",
-      waitingForRoom: "The room is occupied by another scenario. This step will restart from the beginning when the room is free.",
+      waitingForRoom:
+        "The room is occupied by another scenario. This step will restart from the beginning when the room is free.",
       waitingForMediaHost: "Waiting for Media Host playback state.",
       allSteps: "All scenario steps",
       stepDelay: "Delay before start: {seconds} s",
       skipStep: "Skip step",
-      stepStatus: { pending: "Queued", playing: "Playing", paused: "Paused", waiting: "Waiting for room", delaying: "Delay", finished: "Finished", stopped: "Skipped/stopped", error: "Error" },
+      stepStatus: {
+        pending: "Queued",
+        playing: "Playing",
+        paused: "Paused",
+        waiting: "Waiting for room",
+        delaying: "Delay",
+        finished: "Finished",
+        stopped: "Skipped/stopped",
+        error: "Error",
+      },
       preparingFirstStep: "Preparing the first step…",
-      sessionStatus: { starting: "Starting", playing: "Playing", paused: "Paused", waiting: "Waiting for room" },
+      sessionStatus: {
+        starting: "Starting",
+        playing: "Playing",
+        paused: "Paused",
+        waiting: "Waiting for room",
+      },
       playing: "PLAYING",
       pause: "Pause",
       stop: "Stop",
@@ -864,7 +976,8 @@ export const en: Widen<typeof ru> = {
       buffer: "Buffer",
       samples: "samples",
       roomsMapped: "Rooms configured correctly: {mapped} of {total}",
-      duplicateOutputs: "One or more audio outputs are assigned to multiple rooms",
+      duplicateOutputs:
+        "One or more audio outputs are assigned to multiple rooms",
     },
     issues: {
       title: "Recent issues",
@@ -896,14 +1009,17 @@ export const en: Widen<typeof ru> = {
       checking: "Checking for updates…",
       upToDate: "The latest official version is installed.",
       newerThanLatest: "A preview version is installed.",
-      versionComparisonUnavailable: "Could not determine whether the installed version is up to date.",
+      versionComparisonUnavailable:
+        "Could not determine whether the installed version is up to date.",
       available: "Version {version} is available",
       checkButton: "Check for updates",
       installButton: "Install update",
       checkFailed: "Could not check for updates",
       installFailed: "Could not start the update installer.",
-      desktopOnly: "Updates can only be installed from the Audexa desktop application.",
-      startingInstall: "Starting the updater. Audexa will close and reopen after the update.",
+      desktopOnly:
+        "Updates can only be installed from the Audexa desktop application.",
+      startingInstall:
+        "Starting the updater. Audexa will close and reopen after the update.",
       lastChecked: "Last checked: {time}",
       notChecked: "Updates have not been checked yet",
       releaseNotes: "What's included in this update",
@@ -932,8 +1048,7 @@ export const en: Widen<typeof ru> = {
     },
     audioDevice: {
       title: "Audio device",
-      description:
-        "Configure the audio device and its parameters",
+      description: "Configure the audio device and its parameters",
       device: "Device",
       refresh: "Refresh",
       loading: "Loading devices...",
@@ -957,12 +1072,15 @@ export const en: Widen<typeof ru> = {
       configuredUnavailable: "Configured device (unavailable)",
       unknownType: "Unknown",
       configuredDeviceOffline: "Configured audio device is unavailable",
-      configuredDeviceOfflineDescription: "This device remains selected in settings but is not currently detected by Windows. Choose another device manually, or reconnect it and click Refresh.",
-      outputDiagnosticsUnavailable: "Output diagnostics are unavailable while the selected device is disconnected.",
+      configuredDeviceOfflineDescription:
+        "This device remains selected in settings but is not currently detected by Windows. Choose another device manually, or reconnect it and click Refresh.",
+      outputDiagnosticsUnavailable:
+        "Output diagnostics are unavailable while the selected device is disconnected.",
     },
     startup: {
       title: "Startup and recovery",
-      description: "Available after Audexa is packaged as a standalone desktop application. These options are currently disabled and do not affect system behavior.",
+      description:
+        "Available after Audexa is packaged as a standalone desktop application. These options are currently disabled and do not affect system behavior.",
       autoStart: "Start Audexa with Windows",
       recovery: "Recover operation after a failure",
       restoreProfile: "Restore the last configuration",
@@ -970,29 +1088,21 @@ export const en: Widen<typeof ru> = {
     },
     logging: {
       title: "Logging",
-      description:
-        "Configure logging level and storage settings",
-      level:
-        "Log level",
+      description: "Configure logging level and storage settings",
+      level: "Log level",
       levelDescription:
         "Defines the minimum event level that will be written to the log.",
       storage: {
-        title:
-          "Log storage",
-        localStorage:
-          "Application local storage",
+        title: "Log storage",
+        localStorage: "Application local storage",
         localStorageDescription:
           "Logs are currently stored in the frontend localStorage.",
-        file:
-          "File storage",
-        fileDescription:
-          "Logs are stored in the application's log directory.",
+        file: "File storage",
+        fileDescription: "Logs are stored in the application's log directory.",
       },
       retention: {
-        title:
-          "Retention",
-        value:
-          "7 days · up to 2 000 entries",
+        title: "Retention",
+        value: "7 days · up to 2 000 entries",
         description:
           "Entries older than 7 days and entries above the configured limit are removed automatically.",
       },
@@ -1001,7 +1111,8 @@ export const en: Widen<typeof ru> = {
       noAvailableOutputs: "No available outputs",
       clearTranslationOutput: "Clear synchronized translation output",
       translationTransmitters: "Translation transmitters",
-      translationTransmittersDescription: "Permanent language-to-Transmitter and separate ASIO output mapping.",
+      translationTransmittersDescription:
+        "Permanent language-to-Transmitter and separate ASIO output mapping.",
       threeLanguages: "3 languages",
       transmitter: "Transmitter",
       rfChannel: "RF channel (information)",
@@ -1011,14 +1122,15 @@ export const en: Widen<typeof ru> = {
       useRoute: "Use route",
       active: "Active",
       disabled: "Disabled",
-      transmitterHint: "Transmitter is not controlled by software: Audexa sends audio to its analog input through the assigned audio interface output. Configure the RF channel directly on the transmitter.",
+      transmitterHint:
+        "Transmitter is not controlled by software: Audexa sends audio to its analog input through the assigned audio interface output. Configure the RF channel directly on the transmitter.",
       configuredDevice: "Device currently in configuration:",
       deviceOffline: "offline",
       noConfiguredDevice: "Not configured",
-      editingDifferentDevice: "Editing a different device: {name}. The change takes effect after saving.",
+      editingDifferentDevice:
+        "Editing a different device: {name}. The change takes effect after saving.",
       title: "Line mapping",
-      description:
-        "Map rooms to physical audio device outputs",
+      description: "Map rooms to physical audio device outputs",
       summary: "Rooms: {rooms} · outputs: {outputs}",
       refresh: "Refresh",
       backendUnavailable: "Unable to connect to the backend",
@@ -1046,7 +1158,8 @@ export const en: Widen<typeof ru> = {
       save: "Save",
       saving: "Saving...",
       diagnosticsTitle: "Audio output diagnostics",
-      diagnosticsDescription: "Send a short test signal to available physical outputs.",
+      diagnosticsDescription:
+        "Send a short test signal to available physical outputs.",
       diagnosticsMode: "Signal",
       diagnosticsVoice: "Voice identification",
       diagnosticsVoiceShort: "Voice",
@@ -1066,9 +1179,11 @@ export const en: Widen<typeof ru> = {
       diagnosticsSignalSent: "Signal sent",
       diagnosticsFailed: "Failed",
       diagnosticsTestFailed: "Output test failed",
-      diagnosticsBackendRequired: "Audio diagnostics backend is required for testing.",
+      diagnosticsBackendRequired:
+        "Audio diagnostics backend is required for testing.",
       diagnosticsNoAssigned: "No assigned outputs to test.",
-      diagnosticsSignalNotice: "A successful result means Audexa sent a signal to the selected output. It does not confirm that the amplifier or physical speaker is working.",
+      diagnosticsSignalNotice:
+        "A successful result means Audexa sent a signal to the selected output. It does not confirm that the amplifier or physical speaker is working.",
       outputFallback: "Output",
       saveSuccess: "Audio settings saved",
       saveFailed: "Failed to save audio settings",
@@ -1090,10 +1205,12 @@ export const en: Widen<typeof ru> = {
       contextSerializationError: "Failed to serialize log context",
       backendReconnected: "Connection to the server was restored",
       backendConnectionLost: "Connection to the server was lost; reconnecting",
-      backendOffline: "The server is not responding after repeated connection attempts",
+      backendOffline:
+        "The server is not responding after repeated connection attempts",
       requestTimedOut: "Request timed out: {method} {path}",
       connectionFailed: "Could not connect to the server",
-      requestFailed: "Request {method} {path} failed with status {status}: {message}",
+      requestFailed:
+        "Request {method} {path} failed with status {status}: {message}",
     },
     columns: {
       time: "TIME",
@@ -1105,7 +1222,8 @@ export const en: Widen<typeof ru> = {
     empty: "No entries",
     confirmClear: {
       title: "Clear logs?",
-      description: "All log entries will be deleted. This action cannot be undone.",
+      description:
+        "All log entries will be deleted. This action cannot be undone.",
     },
     filters: {
       all: "All",
@@ -1141,13 +1259,41 @@ export const en: Widen<typeof ru> = {
     finish: "Finish",
     stepOf: "Step {current} of {total}",
     steps: {
-      welcome: { title: "Welcome to Audexa", description: "A short walkthrough of the main workflow, from creating a room to monitoring playback on the Dashboard." },
-      rooms: { title: "Create a room in Rooms", description: "Create a room for the required area. You will use it when configuring scenario steps." },
-      audio: { title: "Add audio files", description: "Import the required recordings into the library so they can be assigned to rooms and scenario steps." },
-      scenarios: { title: "Create a scenario", description: "Create a scenario to combine playback actions across rooms into one sequence." },
-      scenarioSteps: { title: "Create scenario steps", description: "Assign a room and audio file to each step. If needed, attach synchronized translation and set a delay before the step runs." },
-      schedule: { title: "Create a playback schedule", description: "Create a schedule entry and link it to a scenario. Set the time and repeat pattern for automatic playback." },
-      dashboard: { title: "Monitor statuses on Dashboard", description: "Use the Dashboard to monitor system health, room statuses, and current playback." },
+      welcome: {
+        title: "Welcome to Audexa",
+        description:
+          "A short walkthrough of the main workflow, from creating a room to monitoring playback on the Dashboard.",
+      },
+      rooms: {
+        title: "Create a room in Rooms",
+        description:
+          "Create a room for the required area. You will use it when configuring scenario steps.",
+      },
+      audio: {
+        title: "Add audio files",
+        description:
+          "Import the required recordings into the library so they can be assigned to rooms and scenario steps.",
+      },
+      scenarios: {
+        title: "Create a scenario",
+        description:
+          "Create a scenario to combine playback actions across rooms into one sequence.",
+      },
+      scenarioSteps: {
+        title: "Create scenario steps",
+        description:
+          "Assign a room and audio file to each step. If needed, attach synchronized translation and set a delay before the step runs.",
+      },
+      schedule: {
+        title: "Create a playback schedule",
+        description:
+          "Create a schedule entry and link it to a scenario. Set the time and repeat pattern for automatic playback.",
+      },
+      dashboard: {
+        title: "Monitor statuses on Dashboard",
+        description:
+          "Use the Dashboard to monitor system health, room statuses, and current playback.",
+      },
     },
   },
-} satisfies Widen<typeof ru> & TranslationTree
+} satisfies Widen<typeof ru> & TranslationTree;

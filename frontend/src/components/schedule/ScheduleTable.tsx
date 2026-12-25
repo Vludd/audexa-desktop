@@ -1,4 +1,4 @@
-import { Switch } from "@/components/ui/switch"
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -6,18 +6,18 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 
-import type { ScheduleItem } from "@/types"
-import { t } from "@/i18n"
+import type { ScheduleItem } from "@/types";
+import { t } from "@/i18n";
 
 interface Props {
-  schedule: ScheduleItem[]
-  selectedId: number | null
-  onSelect: (id: number) => void
-  onToggle: (id: number) => void
-  isLoading?: boolean
-  disabled?: boolean
+  schedule: ScheduleItem[];
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+  onToggle: (id: number) => void;
+  isLoading?: boolean;
+  disabled?: boolean;
 }
 
 export default function ScheduleTable({
@@ -67,36 +67,22 @@ export default function ScheduleTable({
             </TableRow>
           ) : (
             schedule.map((item) => {
-              const active =
-                item.status === "active"
+              const active = item.status === "active";
 
-              const selected =
-                item.id === selectedId
+              const selected = item.id === selectedId;
 
               return (
                 <TableRow
                   key={item.id}
-                  data-state={
-                    selected
-                      ? "selected"
-                      : undefined
-                  }
+                  data-state={selected ? "selected" : undefined}
                   className="cursor-pointer"
-                  onClick={() =>
-                    onSelect(item.id)
-                  }
+                  onClick={() => onSelect(item.id)}
                 >
-                  <TableCell
-                    onClick={(event) =>
-                      event.stopPropagation()
-                    }
-                  >
+                  <TableCell onClick={(event) => event.stopPropagation()}>
                     <Switch
                       checked={item.enabled}
                       disabled={disabled || isLoading}
-                      onCheckedChange={() =>
-                        onToggle(item.id)
-                      }
+                      onCheckedChange={() => onToggle(item.id)}
                       aria-label={t("schedule.toolbar.enable", {
                         id: item.id,
                       })}
@@ -135,9 +121,7 @@ export default function ScheduleTable({
                           : "inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
                       }
                     >
-                      <span className="text-[9px]">
-                        {active ? "●" : "○"}
-                      </span>
+                      <span className="text-[9px]">{active ? "●" : "○"}</span>
 
                       {active
                         ? t("schedule.status.active")
@@ -145,11 +129,11 @@ export default function ScheduleTable({
                     </span>
                   </TableCell>
                 </TableRow>
-              )
+              );
             })
           )}
         </TableBody>
       </Table>
     </div>
-  )
+  );
 }

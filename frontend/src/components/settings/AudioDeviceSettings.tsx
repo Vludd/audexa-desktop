@@ -1,40 +1,35 @@
-import { useMemo } from "react"
-import {
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  RefreshCw,
-} from "lucide-react"
+import { useMemo } from "react";
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 
-import type { AudioDevice } from "@/api/audioDevices"
-import { Button } from "@/components/ui/button"
+import type { AudioDevice } from "@/api/audioDevices";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
+} from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { t } from "@/i18n"
-import OutputDiagnostics from "./OutputDiagnostics"
+} from "@/components/ui/select";
+import { t } from "@/i18n";
+import OutputDiagnostics from "./OutputDiagnostics";
 
 interface AudioDeviceSettingsProps {
-  devices: AudioDevice[]
-  selectedDeviceId: string
-  onDeviceChange: (deviceId: string) => void
-  isLoading: boolean
-  isRefreshing?: boolean
-  supported: boolean
-  error: string | null
-  onRefresh: () => void
+  devices: AudioDevice[];
+  selectedDeviceId: string;
+  onDeviceChange: (deviceId: string) => void;
+  isLoading: boolean;
+  isRefreshing?: boolean;
+  supported: boolean;
+  error: string | null;
+  onRefresh: () => void;
 }
 
 export default function AudioDeviceSettings({
@@ -48,10 +43,9 @@ export default function AudioDeviceSettings({
   onRefresh,
 }: AudioDeviceSettingsProps) {
   const selectedDevice = useMemo(
-    () =>
-      devices.find((device) => device.id === selectedDeviceId) ?? null,
+    () => devices.find((device) => device.id === selectedDeviceId) ?? null,
     [devices, selectedDeviceId],
-  )
+  );
 
   return (
     <Card>
@@ -72,14 +66,8 @@ export default function AudioDeviceSettings({
 
             <Select
               value={selectedDeviceId}
-              onValueChange={(value) =>
-                onDeviceChange(value ?? "")
-              }
-              disabled={
-                isLoading ||
-                !supported ||
-                devices.length === 0
-              }
+              onValueChange={(value) => onDeviceChange(value ?? "")}
+              disabled={isLoading || !supported || devices.length === 0}
             >
               <SelectTrigger className="w-full">
                 <SelectValue
@@ -98,14 +86,9 @@ export default function AudioDeviceSettings({
 
               <SelectContent>
                 {devices.map((device) => (
-                  <SelectItem
-                    key={device.id}
-                    value={device.id}
-                  >
+                  <SelectItem key={device.id} value={device.id}>
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate">
-                        {device.name}
-                      </span>
+                      <span className="truncate">{device.name}</span>
 
                       <span className="text-xs text-muted-foreground">
                         {device.type}
@@ -156,14 +139,11 @@ export default function AudioDeviceSettings({
           </div>
         )}
 
-        {!isLoading &&
-          supported &&
-          devices.length === 0 &&
-          !error && (
-            <div className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
-              {t("settings.audioDevice.noneFound")}
-            </div>
-          )}
+        {!isLoading && supported && devices.length === 0 && !error && (
+          <div className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
+            {t("settings.audioDevice.noneFound")}
+          </div>
+        )}
 
         {!supported && (
           <div className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">
@@ -189,30 +169,17 @@ export default function AudioDeviceSettings({
           <>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
-                [
-                  t("settings.audioDevice.type"),
-                  selectedDevice.type,
-                ],
-                [
-                  t("settings.audioDevice.outputs"),
-                  selectedDevice.outputCount,
-                ],
-                [
-                  t("settings.audioDevice.inputs"),
-                  selectedDevice.inputCount,
-                ],
+                [t("settings.audioDevice.type"), selectedDevice.type],
+                [t("settings.audioDevice.outputs"), selectedDevice.outputCount],
+                [t("settings.audioDevice.inputs"), selectedDevice.inputCount],
               ].map(([label, value]) => (
                 <div
                   key={label}
                   className="rounded-md border bg-muted/20 px-3 py-2"
                 >
-                  <div className="text-xs text-muted-foreground">
-                    {label}
-                  </div>
+                  <div className="text-xs text-muted-foreground">{label}</div>
 
-                  <div className="mt-1 text-sm font-medium">
-                    {value}
-                  </div>
+                  <div className="mt-1 text-sm font-medium">{value}</div>
                 </div>
               ))}
 
@@ -248,5 +215,5 @@ export default function AudioDeviceSettings({
         )}
       </CardContent>
     </Card>
-  )
+  );
 }

@@ -1,16 +1,16 @@
-import { useContext } from "react"
+import { useContext } from "react";
 
 import {
   AudioSystemContext,
   type AudioSystemContextValue,
-} from "./audioSystemContextValue"
+} from "./audioSystemContextValue";
 
 export function useAudioSystem(): AudioSystemContextValue {
-  const context = useContext(AudioSystemContext)
+  const context = useContext(AudioSystemContext);
 
   if (!context) {
-    throw new Error("useAudioSystem must be used inside AudioSystemProvider")
+    throw new Error("useAudioSystem must be used inside AudioSystemProvider");
   }
 
-  return context
+  return context;
 }

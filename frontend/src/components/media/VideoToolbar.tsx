@@ -1,31 +1,31 @@
-import { Loader2, Plus, Search } from "lucide-react"
+import { Loader2, Plus, Search } from "lucide-react";
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { t } from "@/i18n"
+} from "@/components/ui/select";
+import { t } from "@/i18n";
 
-export const ALL_VIDEO_FILE_TYPES = "__all_file_types__"
+export const ALL_VIDEO_FILE_TYPES = "__all_file_types__";
 
 interface Props {
-  query: string
-  onQueryChange: (value: string) => void
-  fileTypes: string[]
-  fileTypeFilter: string
-  onFileTypeFilterChange: (value: string) => void
-  fileCount: number
-  storageBytes: number
-  isUploading: boolean
-  isAddPending: boolean
-  onAdd: () => void
+  query: string;
+  onQueryChange: (value: string) => void;
+  fileTypes: string[];
+  fileTypeFilter: string;
+  onFileTypeFilterChange: (value: string) => void;
+  fileCount: number;
+  storageBytes: number;
+  isUploading: boolean;
+  isAddPending: boolean;
+  onAdd: () => void;
 
-  disabled?: boolean
+  disabled?: boolean;
 }
 
 export default function VideoToolbar({
@@ -41,11 +41,16 @@ export default function VideoToolbar({
   onAdd,
   disabled = false,
 }: Props) {
-  const isAddBusy = isAddPending || isUploading
+  const isAddBusy = isAddPending || isUploading;
 
   return (
     <div className="flex min-h-[49px] flex-wrap items-center px-4 pt-4 gap-2">
-      <Button size="sm" onClick={onAdd} disabled={isAddBusy || disabled} aria-busy={isAddBusy}>
+      <Button
+        size="sm"
+        onClick={onAdd}
+        disabled={isAddBusy || disabled}
+        aria-busy={isAddBusy}
+      >
         {isAddBusy ? (
           <Loader2 className="size-3.5 animate-spin" />
         ) : (
@@ -54,8 +59,8 @@ export default function VideoToolbar({
         {isAddPending
           ? t("mediaLibrary.videoToolbar.opening")
           : isUploading
-          ? t("mediaLibrary.videoToolbar.uploading")
-          : t("mediaLibrary.videoToolbar.add")}
+            ? t("mediaLibrary.videoToolbar.uploading")
+            : t("mediaLibrary.videoToolbar.add")}
       </Button>
 
       <div className="flex-1" />
@@ -63,7 +68,7 @@ export default function VideoToolbar({
       <Select
         value={fileTypeFilter}
         onValueChange={(value) => {
-          if (value !== null) onFileTypeFilterChange(value)
+          if (value !== null) onFileTypeFilterChange(value);
         }}
         disabled={disabled}
       >
@@ -90,7 +95,9 @@ export default function VideoToolbar({
       </Select>
 
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span>{t("mediaLibrary.videoToolbar.fileCount", { count: fileCount })}</span>
+        <span>
+          {t("mediaLibrary.videoToolbar.fileCount", { count: fileCount })}
+        </span>
         <span>
           {t("mediaLibrary.videoToolbar.storageUsed", {
             size: (storageBytes / 1024 / 1024).toFixed(1),
@@ -110,5 +117,5 @@ export default function VideoToolbar({
         />
       </div>
     </div>
-  )
+  );
 }

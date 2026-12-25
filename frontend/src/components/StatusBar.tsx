@@ -1,33 +1,37 @@
-import { Radio } from "lucide-react"
-import { Separator } from "@/components/ui/separator"
-import { t } from "@/i18n"
-import type { SystemStatus } from "../types"
-import type { BackendConnectionState } from "@/api/client"
-import { Button } from "./ui/button"
+import { Radio } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { t } from "@/i18n";
+import type { SystemStatus } from "../types";
+import type { BackendConnectionState } from "@/api/client";
+import { Button } from "./ui/button";
 
 interface Props {
-  status: SystemStatus
-  connectionState: BackendConnectionState
-  onNavigate: (page: string) => void
+  status: SystemStatus;
+  connectionState: BackendConnectionState;
+  onNavigate: (page: string) => void;
 }
 
-export default function StatusBar({ status, connectionState, onNavigate }: Props) {
+export default function StatusBar({
+  status,
+  connectionState,
+  onNavigate,
+}: Props) {
   const stateText =
     connectionState === "offline"
       ? t("dashboard.backendOffline")
       : connectionState === "reconnecting"
         ? t("dashboard.backendReconnectingLong")
         : status.state === "ready"
-        ? t("common.online")
-        : status.state === "degraded"
-          ? t("dashboard.degraded")
-          : status.state === "initializing"
-            ? t("dashboard.initializing")
-            : status.state === "unconfigured"
-              ? t("dashboard.unconfigured")
-              : status.state === "disconnected"
-                ? t("dashboard.deviceOffline")
-                : t("dashboard.error")
+          ? t("common.online")
+          : status.state === "degraded"
+            ? t("dashboard.degraded")
+            : status.state === "initializing"
+              ? t("dashboard.initializing")
+              : status.state === "unconfigured"
+                ? t("dashboard.unconfigured")
+                : status.state === "disconnected"
+                  ? t("dashboard.deviceOffline")
+                  : t("dashboard.error");
 
   const stateClass =
     connectionState === "offline" ||
@@ -38,7 +42,7 @@ export default function StatusBar({ status, connectionState, onNavigate }: Props
         ? "text-amber-400"
         : status.state === "ready"
           ? "text-emerald-400"
-          : "text-amber-400"
+          : "text-amber-400";
 
   const dotClass =
     connectionState === "offline" ||
@@ -49,16 +53,28 @@ export default function StatusBar({ status, connectionState, onNavigate }: Props
         ? "bg-amber-400"
         : status.state === "ready"
           ? "bg-emerald-400"
-          : "bg-amber-400"
+          : "bg-amber-400";
 
   return (
     <footer className="flex h-8 shrink-0 items-center border-t bg-[#1d2b3d] px-4 text-[11px] text-[#9db0c8]">
       <span>
-        {t("statusBar.audioDevice")}: <strong className="text-[#d7e2ef]">{status.device ?? "—"}</strong>
+        {t("statusBar.audioDevice")}:{" "}
+        <strong className="text-[#d7e2ef]">{status.device ?? "—"}</strong>
       </span>
       <Separator orientation="vertical" className="mx-3 h-3.5 bg-white/15" />
       <span>
-        {t("statusBar.backend")}: <strong className={connectionState === "online" ? "text-emerald-400" : connectionState === "offline" ? "text-red-400" : "text-amber-400"}>{connectionState.toUpperCase()}</strong>
+        {t("statusBar.backend")}:{" "}
+        <strong
+          className={
+            connectionState === "online"
+              ? "text-emerald-400"
+              : connectionState === "offline"
+                ? "text-red-400"
+                : "text-amber-400"
+          }
+        >
+          {connectionState.toUpperCase()}
+        </strong>
       </span>
       <Separator orientation="vertical" className="mx-3 h-3.5 bg-white/15" />
 
@@ -73,23 +89,38 @@ export default function StatusBar({ status, connectionState, onNavigate }: Props
 
       <Separator orientation="vertical" className="mx-3 h-3.5 bg-white/15" />
       <span>
-        {t("statusBar.outputs")}: <strong className="text-[#d7e2ef]">{status.availableOutputs} / {status.outputs}</strong>
+        {t("statusBar.outputs")}:{" "}
+        <strong className="text-[#d7e2ef]">
+          {status.availableOutputs} / {status.outputs}
+        </strong>
       </span>
 
       {status.sampleRate && (
         <>
-          <Separator orientation="vertical" className="mx-3 h-3.5 bg-white/15" />
+          <Separator
+            orientation="vertical"
+            className="mx-3 h-3.5 bg-white/15"
+          />
           <span>
-            {t("statusBar.frequency")}: <strong className="text-[#d7e2ef]">{status.sampleRate / 1000} {t("units.kilohertz")}</strong>
+            {t("statusBar.frequency")}:{" "}
+            <strong className="text-[#d7e2ef]">
+              {status.sampleRate / 1000} {t("units.kilohertz")}
+            </strong>
           </span>
         </>
       )}
 
       {status.bufferSize && (
         <>
-          <Separator orientation="vertical" className="mx-3 h-3.5 bg-white/15" />
+          <Separator
+            orientation="vertical"
+            className="mx-3 h-3.5 bg-white/15"
+          />
           <span>
-            {t("statusBar.buffer")}: <strong className="text-[#d7e2ef]">{status.bufferSize} {t("statusBar.samples")}</strong>
+            {t("statusBar.buffer")}:{" "}
+            <strong className="text-[#d7e2ef]">
+              {status.bufferSize} {t("statusBar.samples")}
+            </strong>
           </span>
         </>
       )}
@@ -101,13 +132,13 @@ export default function StatusBar({ status, connectionState, onNavigate }: Props
         variant="ghost"
         className="justify-start gap-2.5"
         onClick={() => {
-          window.location.hash = "audio-device-settings"
-          onNavigate("settings")
+          window.location.hash = "audio-device-settings";
+          onNavigate("settings");
         }}
       >
         <Radio className="size-4" />
         {t("statusBar.audioSettings")}
       </Button>
     </footer>
-  )
+  );
 }
