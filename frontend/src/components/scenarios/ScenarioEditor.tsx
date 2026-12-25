@@ -66,6 +66,9 @@ export default function ScenarioEditor({
 
   const handleAddStep = () => {
     onAddStep(scenario.id, {
+      kind: "audio",
+      apiOperationId: null,
+      apiParametersJson: "{}",
       roomId: "",
       roomName: "",
       audioFileId: null,

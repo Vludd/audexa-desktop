@@ -1,5 +1,6 @@
 import {
   Calendar,
+  Cable,
   DoorOpen,
   Home,
   List,
@@ -29,6 +30,7 @@ const NAV: { page: Page; labelKey: TranslationKey; Icon: typeof Home }[] = [
   { page: "schedule", labelKey: "nav.schedule", Icon: Calendar },
   { page: "medialibrary", labelKey: "nav.mediaLibrary", Icon: Music },
   { page: "mediahosts", labelKey: "nav.mediaHosts", Icon: Monitor },
+  { page: "integrations", labelKey: "nav.integrations", Icon: Cable },
 ]
 
 const UTILITY_NAV: { page: Page; labelKey: TranslationKey; Icon: typeof Home }[] = [
@@ -65,7 +67,7 @@ export default function Sidebar({ current, onChange, role }: Props) {
 
       <nav className="flex min-h-0 flex-1 flex-col p-2">
         <div className="flex flex-col gap-0.5">
-          {NAV.filter(({ page }) => isAdmin || page !== "mediahosts").map(({ page, labelKey, Icon }) => {
+          {NAV.filter(({ page }) => isAdmin || (page !== "mediahosts" && page !== "integrations")).map(({ page, labelKey, Icon }) => {
           const active = current === page
           return (
             <button

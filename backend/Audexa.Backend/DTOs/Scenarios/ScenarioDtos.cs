@@ -9,7 +9,8 @@ public sealed record ScenarioStepDto(
     Guid Id, int Order, Guid? RoomId, Guid? AudioFileId, int DelayMs,
     Guid? TranslationAudioFileId = null, Guid? VideoFileId = null,
     Guid? MediaHostId = null, string? DisplayKey = null, string? VideoAudioMode = null,
-    string? PrimaryLanguage = null, IReadOnlyList<ScenarioStepAudioTrackDto>? AudioTracks = null);
+    string? PrimaryLanguage = null, IReadOnlyList<ScenarioStepAudioTrackDto>? AudioTracks = null,
+    Guid? ApiOperationId = null, string? ApiParametersJson = null);
 
 public sealed record CreateScenarioRequest(
     string Name, string? Description, string? Status, string? PlayMode, string? Repeat,
@@ -23,13 +24,15 @@ public sealed record CreateScenarioStepRequest(
     Guid? RoomId, Guid? AudioFileId, int DelayMs, Guid? TranslationAudioFileId = null,
     Guid? VideoFileId = null, Guid? MediaHostId = null, string? DisplayKey = null,
     string? VideoAudioMode = null, string? PrimaryLanguage = null,
-    IReadOnlyList<ScenarioStepAudioTrackRequest>? AudioTracks = null);
+    IReadOnlyList<ScenarioStepAudioTrackRequest>? AudioTracks = null,
+    Guid? ApiOperationId = null, string? ApiParametersJson = null);
 
 public sealed record UpdateScenarioStepRequest(
     Guid? Id, Guid? RoomId, Guid? AudioFileId, int DelayMs, Guid? TranslationAudioFileId = null,
     Guid? VideoFileId = null, Guid? MediaHostId = null, string? DisplayKey = null,
     string? VideoAudioMode = null, string? PrimaryLanguage = null,
-    IReadOnlyList<ScenarioStepAudioTrackRequest>? AudioTracks = null);
+    IReadOnlyList<ScenarioStepAudioTrackRequest>? AudioTracks = null,
+    Guid? ApiOperationId = null, string? ApiParametersJson = null);
 
 public sealed record ScenarioStepAudioTrackDto(string LanguageCode, Guid AudioFileId);
 public sealed record ScenarioStepAudioTrackRequest(string LanguageCode, Guid AudioFileId);

@@ -371,6 +371,9 @@ export function useScenarios({
 
           const newStep: ScenarioStep = {
             id: crypto.randomUUID(),
+            kind: step?.kind ?? "audio",
+            apiOperationId: step?.apiOperationId ?? null,
+            apiParametersJson: step?.apiParametersJson ?? "{}",
             roomId: step?.roomId ?? "",
             roomName: step?.roomName ?? "",
             audioFileId: step?.audioFileId ?? null,
@@ -559,6 +562,17 @@ export function useScenarios({
         const number = index + 1
         const hasAudio = Boolean(step.audioFileId)
         const hasVideo = Boolean(step.videoFileId)
+        const hasApi = Boolean(step.apiOperationId) || step.kind === "api"
+
+        if (hasApi) {
+          if (!step.apiOperationId) errors.push(`Шаг ${number}: выберите API-операцию.`)
+          try {
+            const parameters = JSON.parse(step.apiParametersJson || "{}")
+            if (!parameters || Array.isArray(parameters) || typeof parameters !== "object") throw new Error("JSON object expected")
+          } catch { errors.push(`Шаг ${number}: параметры API должны быть корректным JSON-объектом.`) }
+          if (step.delay < 0) errors.push(t("scenarios.validation.delayNonnegative", { number }))
+          return
+        }
 
         if (step.primaryLanguage !== null || step.audioTracks.length > 0) {
           const languages = new Set(step.audioTracks.map((track) => track.languageCode))
@@ -688,6 +702,11 @@ function canPersistScenario(
   return scenario.steps.every((step) => {
     const hasAudio = Boolean(step.audioFileId)
     const hasVideo = Boolean(step.videoFileId)
+    const hasApi = Boolean(step.apiOperationId) || step.kind === "api"
+    if (hasApi) {
+      if (!step.apiOperationId || hasAudio || hasVideo || !Number.isFinite(step.delay) || step.delay < 0) return false
+      try { const value = JSON.parse(step.apiParametersJson || "{}"); return Boolean(value) && typeof value === "object" && !Array.isArray(value) } catch { return false }
+    }
     if (hasAudio === hasVideo) return false
     if (!Number.isFinite(step.delay) || step.delay < 0) return false
 

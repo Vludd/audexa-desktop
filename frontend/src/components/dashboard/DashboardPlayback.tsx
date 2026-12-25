@@ -159,10 +159,10 @@ export default function DashboardPlayback({
               <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("dashboard.playback.current")}</div>
               <div className="mt-1 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-bold">{String(playback.currentStep).padStart(2, "0")} — {current.roomName ?? room?.name ?? current.videoFileName ?? current.audioFileName ?? "—"}</div>
-                  <div className="truncate text-xs text-muted-foreground">{current.videoFileName ?? current.audioFileName ?? "—"}</div>
+                  <div className="font-bold">{String(playback.currentStep).padStart(2, "0")} — {current.apiOperationId ? "API-запрос" : current.roomName ?? room?.name ?? current.videoFileName ?? current.audioFileName ?? "—"}</div>
+                  <div className="truncate text-xs text-muted-foreground">{current.apiOperationId ? "Выполнение API-операции" : current.videoFileName ?? current.audioFileName ?? "—"}</div>
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{current.videoFileId ? `${current.displayKey ?? t("dashboard.display")} · ${current.videoAudioMode ?? t("dashboard.muted")}` : `OUT ${current.outputId?.split(":").pop() ?? "—"}`}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{current.apiOperationId ? "HTTP API" : current.videoFileId ? `${current.displayKey ?? t("dashboard.display")} · ${current.videoAudioMode ?? t("dashboard.muted")}` : `OUT ${current.outputId?.split(":").pop() ?? "—"}`}</span>
               </div>
 
               <div className="mt-3">

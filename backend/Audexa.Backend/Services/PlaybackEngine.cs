@@ -81,6 +81,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             .Include(x => x.Steps).ThenInclude(x => x.VideoFile)
             .Include(x => x.Steps).ThenInclude(x => x.MediaHost)
             .Include(x => x.Steps).ThenInclude(x => x.AudioTracks).ThenInclude(x => x.AudioFile)
+            .Include(x => x.Steps).ThenInclude(x => x.ApiOperation).ThenInclude(x => x!.Integration)
             .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == scenarioId, cancellationToken);
 
@@ -142,8 +143,21 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         foreach (var step in steps)
         {
             var hasAudioSource = step.AudioFileId.HasValue || step.AudioTracks.Count > 0;
-            if (hasAudioSource == step.VideoFileId.HasValue)
-                throw new PlaybackException("INVALID_STEP_SOURCE", "Each scenario step must contain exactly one audio or video source.");
+            var hasVideoSource = step.VideoFileId.HasValue;
+            var hasApiSource = step.ApiOperationId.HasValue;
+            if ((hasAudioSource ? 1 : 0) + (hasVideoSource ? 1 : 0) + (hasApiSource ? 1 : 0) != 1)
+                throw new PlaybackException("INVALID_STEP_SOURCE", "Each scenario step must contain exactly one media source or API operation.");
+            if (hasApiSource)
+            {
+                if (step.ApiOperation is null)
+                    throw new PlaybackException("API_OPERATION_NOT_FOUND", $"API operation '{step.ApiOperationId}' was not found.");
+                if (!step.ApiOperation.IsEnabled || !step.ApiOperation.Integration.IsEnabled)
+                    throw new PlaybackException("API_OPERATION_DISABLED", $"API operation '{step.ApiOperation.Name}' or its integration is disabled.");
+                if (step.RoomId.HasValue || step.AudioFileId.HasValue || step.VideoFileId.HasValue ||
+                    step.TranslationAudioFileId.HasValue || step.MediaHostId.HasValue || step.AudioTracks.Count > 0)
+                    throw new PlaybackException("INVALID_API_STEP", "API steps cannot contain media, room or audio-track settings.");
+                continue;
+            }
             if (step.VideoFileId.HasValue)
             {
                 var videoMode = step.VideoAudioMode ?? "Muted";
@@ -275,7 +289,8 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             step.VideoFile?.FileName,
             step.MediaHostId,
             step.DisplayKey,
-            step.VideoAudioMode ?? (step.VideoFileId.HasValue ? "Muted" : null))).ToList();
+            step.VideoAudioMode ?? (step.VideoFileId.HasValue ? "Muted" : null),
+            step.ApiOperationId)).ToList();
 
         var session = new PlaybackSession(sessionId, cts, new PlaybackStateDto(
             "starting", scenario.Id, scenario.Name, 0, steps.Count > 0 ? 1 : null,
@@ -706,6 +721,8 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
         _currentSession.Value = session;
         try
         {
+            using var apiScope = _scopeFactory.CreateScope();
+            var apiExecutor = apiScope.ServiceProvider.GetRequiredService<Audexa.Backend.Services.ApiGateway.ApiRequestExecutor>();
             var steps = scenario.Steps.OrderBy(x => x.Order).ToList();
 
             do
@@ -716,10 +733,11 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                     var step = steps[i];
                     var stepNumber = i + 1;
                     var roomReserved = false;
+                    var isApiStep = step.ApiOperationId.HasValue;
 
                     var videoRoomOutput = step.VideoFileId.HasValue &&
                         string.Equals(step.VideoAudioMode, "RoomOutput", StringComparison.OrdinalIgnoreCase);
-                    if (step.AudioFileId.HasValue || step.AudioTracks.Count > 0 || videoRoomOutput)
+                    if (!isApiStep && (step.AudioFileId.HasValue || step.AudioTracks.Count > 0 || videoRoomOutput))
                     {
                         if (step.RoomId is not Guid roomId)
                             throw new PlaybackException("ROOM_NOT_FOUND", $"Room '{step.RoomId}' was not found.");
@@ -732,7 +750,7 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                     }
 
                     var displayReserved = false;
-                    if (step.VideoFileId.HasValue)
+                    if (!isApiStep && step.VideoFileId.HasValue)
                     {
                         displayReserved = await ReserveDisplayAsync(
                             session,
@@ -806,6 +824,26 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                     }
 
                     SetStepState(stepNumber, "playing", 0, 0);
+                    if (isApiStep)
+                    {
+                        if (step.ApiOperation is null)
+                            throw new PlaybackException("API_OPERATION_NOT_FOUND", $"API operation '{step.ApiOperationId}' was not found.");
+                        Dictionary<string, System.Text.Json.JsonElement>? parameters = null;
+                        if (!string.IsNullOrWhiteSpace(step.ApiParametersJson))
+                            parameters = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, System.Text.Json.JsonElement>>(step.ApiParametersJson);
+                        var result = await apiExecutor.ExecuteAsync(
+                            step.ApiOperation.Integration,
+                            step.ApiOperation,
+                            parameters,
+                            cancellationToken);
+                        if (!result.Success)
+                            throw new PlaybackException("API_REQUEST_FAILED",
+                                $"API operation '{step.ApiOperation.Name}' failed: {result.Error ?? "Unknown error"}");
+                        SetStepState(stepNumber, "finished", 0, 0);
+                        _logger.LogInformation("Scenario API step completed. ScenarioId={ScenarioId}; Step={Step}; OperationId={OperationId}; HttpStatus={HttpStatus}; DurationMs={DurationMs}",
+                            scenario.Id, stepNumber, step.ApiOperationId, result.StatusCode, result.DurationMs);
+                        continue;
+                    }
                     if (step.VideoFileId.HasValue)
                     {
                         var videoRuntime = new VideoPlaybackRuntime(stepNumber);

@@ -40,5 +40,11 @@ public class ScenarioStep
 
     public ICollection<ScenarioStepAudioTrack> AudioTracks { get; set; } = new List<ScenarioStepAudioTrack>();
 
+    public Guid? ApiOperationId { get; set; }
+
+    public ApiOperation? ApiOperation { get; set; }
+
+    public string? ApiParametersJson { get; set; }
+
     public int DelayMs { get; set; }
 }

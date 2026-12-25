@@ -5,5 +5,6 @@ export type Page =
   | "schedule"
   | "medialibrary"
   | "mediahosts"
+  | "integrations"
   | "settings"
   | "logs"

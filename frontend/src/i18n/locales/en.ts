@@ -85,6 +85,7 @@ export const en: Widen<typeof ru> = {
     schedule: "Schedule",
     mediaLibrary: "Media Library",
     mediaHosts: "Media Hosts",
+    integrations: "Integrations",
     settings: "Settings",
     logs: "Event log",
     description: "Centralized audio control and automation platform",

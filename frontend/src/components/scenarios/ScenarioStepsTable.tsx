@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
 import {
   ChevronDown,
   ChevronUp,
@@ -17,6 +18,8 @@ import { useConfirm } from "@/hooks/useConfirm"
 import type { AudioFile, AudioLanguage, Room, ScenarioStep } from "@/types"
 import type { VideoFile } from "@/api/video"
 import type { MediaHost } from "@/api/mediaHosts"
+import { integrationsApi, type ApiIntegration, type ApiOperation } from "@/api/integrations"
+import { Textarea } from "@/components/ui/textarea"
 import { t } from "@/i18n"
 import { formatTime } from "@/lib/audio"
 import { Input } from "@/components/ui/input"
@@ -99,6 +102,22 @@ export default function ScenarioStepsTable({
 }: Props) {
   const confirmation = useConfirm()
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const { data: apiOptions = [], isLoading: apiOptionsLoading, error: apiOptionsError } = useQuery({
+    queryKey: ["scenario-api-operations"],
+    queryFn: async () => {
+      const integrations = await integrationsApi.list()
+      const enabled = integrations.filter((item: ApiIntegration) => item.isEnabled)
+      const groups = await Promise.all(enabled.map(async (integration) => ({
+        integration,
+        operations: await integrationsApi.operations(integration.id),
+      })))
+      return groups.flatMap(({ integration, operations }) => operations
+        .filter((operation: ApiOperation) => operation.isEnabled)
+        .map((operation: ApiOperation) => ({ integration, operation })))
+    },
+    staleTime: 15_000,
+    retry: 1,
+  })
 
   // Keep scenario routing aligned with the displays currently selected in the Agent.
   // If the configured display disappears or is deselected, move to another selected
@@ -209,7 +228,8 @@ export default function ScenarioStepsTable({
           const selectedDisplay = selectedDisplayIndex >= 0
             ? selectedDisplays[selectedDisplayIndex]
             : undefined
-          const isVideoStep = Boolean(step.videoFileId)
+          const isApiStep = step.kind === "api" || Boolean(step.apiOperationId)
+          const isVideoStep = !isApiStep && (step.kind === "video" || Boolean(step.videoFileId))
           const isMultilingualStep = step.audioTracks.length > 0 || step.primaryLanguage !== null
           const videoAudioMode = step.videoAudioMode ?? "Muted"
           const videoAudioModeLabel = {
@@ -219,7 +239,7 @@ export default function ScenarioStepsTable({
           }[videoAudioMode]
           const hasRoomOutputIssue =
             Boolean(step.roomId) &&
-            (!isVideoStep || step.videoAudioMode === "RoomOutput") &&
+            !isApiStep && (!isVideoStep || step.videoAudioMode === "RoomOutput") &&
             roomIdsWithoutOutputs.has(step.roomId)
 
           return (
@@ -259,7 +279,7 @@ export default function ScenarioStepsTable({
 
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold">
-                    {rooms.find((room) => room.id === step.roomId)?.name ||
+                    {(isApiStep ? apiOptions.find((item) => item.operation.id === step.apiOperationId)?.operation.name : null) || rooms.find((room) => room.id === step.roomId)?.name ||
                       (isVideoStep ? step.videoName : step.file) ||
                       `${t("scenarios.steps.step")} ${index + 1}`}
                   </div>
@@ -311,6 +331,67 @@ export default function ScenarioStepsTable({
               </header>
 
               <div className="min-w-0 space-y-3 p-3">
+                <Field label="Тип шага">
+                  <Select
+                    value={isApiStep ? "api" : isVideoStep ? "video" : "audio"}
+                    onValueChange={(kind) => {
+                      if (kind === "api") onUpdateStep(step.id, {
+                        kind: "api", roomId: "", roomName: "", audioFileId: null, file: "",
+                        translationAudioFileId: null, translationFile: "", translationDuration: 0,
+                        primaryLanguage: null, audioTracks: [], videoFileId: null, videoName: "",
+                        mediaHostId: null, mediaHostName: "", displayKey: null, videoAudioMode: null,
+                        apiOperationId: null, apiParametersJson: step.apiParametersJson || "{}", duration: 0,
+                      })
+                      else onUpdateStep(step.id, {
+                        kind: kind as "audio" | "video", apiOperationId: null, apiParametersJson: "{}",
+                        ...(kind === "audio" ? { videoFileId: null, videoName: "", mediaHostId: null, mediaHostName: "", displayKey: null, videoAudioMode: null } : { audioFileId: null, file: "", translationAudioFileId: null, translationFile: "", translationDuration: 0, primaryLanguage: null, audioTracks: [] }),
+                      })
+                    }}
+                  >
+                    <SelectTrigger className="h-9 w-full text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="audio">Аудио</SelectItem>
+                      <SelectItem value="video">Видео</SelectItem>
+                      <SelectItem value="api">API-запрос</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                {isApiStep ? (
+                  <div className="space-y-3 rounded-md border border-primary/20 bg-primary/5 p-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold"><span className="rounded bg-primary/10 px-2 py-1 text-primary">API</span> Вызов интеграции</div>
+                    <Field label="API-операция">
+                      <Select value={step.apiOperationId ?? "__none__"} onValueChange={(id) => {
+                        const selected = apiOptions.find((item) => item.operation.id === id)
+                        onUpdateStep(step.id, { apiOperationId: selected?.operation.id ?? null, apiParametersJson: step.apiParametersJson || "{}" })
+                      }}>
+                        <SelectTrigger className="h-9 w-full text-xs"><SelectValue placeholder="Выберите операцию">{(() => { const item = apiOptions.find((option) => option.operation.id === step.apiOperationId); return item ? `${item.integration.name} · ${item.operation.name}` : "Выберите операцию" })()}</SelectValue></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">Выберите операцию</SelectItem>
+                          {apiOptions.map(({ integration, operation }) => <SelectItem key={operation.id} value={operation.id}>{integration.name} · {operation.name} ({operation.method})</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      {apiOptionsLoading && <span className="text-[10px] text-muted-foreground">Загрузка операций…</span>}
+                      {apiOptionsError && <span className="text-[10px] text-destructive">Не удалось загрузить каталог интеграций.</span>}
+                      {!apiOptionsLoading && apiOptions.length === 0 && <span className="text-[10px] text-amber-600">Нет включённых операций. Сначала создайте их в разделе «Интеграции».</span>}
+                    </Field>
+                    {step.apiOperationId && (() => {
+                      const selected = apiOptions.find((item) => item.operation.id === step.apiOperationId)
+                      return selected ? <div className="rounded-md bg-background/70 px-3 py-2 text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">{selected.operation.method}</span> {selected.integration.baseUrl}{selected.operation.pathTemplate}<br />{selected.operation.description || selected.integration.description || "Без описания"}</div> : <div className="text-[11px] text-amber-600">Операция недоступна или отключена. Выберите другую.</div>
+                    })()}
+                    <Field label={t("scenarios.steps.delayBeforeStartSeconds")}>
+                      <div className="relative max-w-xs">
+                        <StepDelayInput delay={step.delay} onCommit={(delay) => onUpdateStep(step.id, { delay })} />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">{t("common.secondsShort")}</span>
+                      </div>
+                    </Field>
+                    <Field label="Параметры запроса (JSON-объект)">
+                      <Textarea value={step.apiParametersJson || "{}"} rows={5} className="font-mono text-xs" placeholder={`{\n  "value": 0.65\n}`} onChange={(event) => onUpdateStep(step.id, { apiParametersJson: event.currentTarget.value })} />
+                    </Field>
+                    <p className="text-[10px] text-muted-foreground">Параметры подставляются в шаблоны операции вида {"{{param}}"}. Метод, URL и тело запроса настраиваются в разделе «Интеграции».</p>
+                  </div>
+                ) : (
+                <>
                 <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
                   <DoorOpen className="size-3.5" />
                   {t("scenarios.steps.room")}
@@ -662,6 +743,8 @@ export default function ScenarioStepsTable({
                     </div>
                   </div>
                 </div>
+                </>
+                )}
               </div>
             </article>
           )

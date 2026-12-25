@@ -37,6 +37,10 @@ public class AppDbContext : DbContext
     public DbSet<MediaHostPairing> MediaHostPairings => Set<MediaHostPairing>();
     public DbSet<MediaHostCredential> MediaHostCredentials => Set<MediaHostCredential>();
 
+    public DbSet<ApiIntegration> ApiIntegrations => Set<ApiIntegration>();
+
+    public DbSet<ApiOperation> ApiOperations => Set<ApiOperation>();
+
     public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<AppUserSession> AppUserSessions => Set<AppUserSession>();
 
@@ -215,6 +219,27 @@ public class AppDbContext : DbContext
             .HasForeignKey(x => x.ScenarioId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        modelBuilder.Entity<ApiIntegration>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.BaseUrl).IsRequired().HasMaxLength(2048);
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.HasMany(x => x.Operations).WithOne(x => x.Integration)
+                .HasForeignKey(x => x.IntegrationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ApiOperation>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            entity.Property(x => x.Description).HasMaxLength(1000);
+            entity.Property(x => x.Method).IsRequired().HasMaxLength(10);
+            entity.Property(x => x.PathTemplate).IsRequired().HasMaxLength(2048);
+            entity.Property(x => x.HeadersJson).IsRequired();
+            entity.HasIndex(x => x.IntegrationId);
+        });
+
         modelBuilder.Entity<ScenarioStep>()
             .HasKey(x => x.Id);
 
@@ -262,6 +287,13 @@ public class AppDbContext : DbContext
             entity.HasOne(x => x.AudioFile).WithMany()
                 .HasForeignKey(x => x.AudioFileId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<ScenarioStep>()
+            .HasOne(x => x.ApiOperation).WithMany()
+            .HasForeignKey(x => x.ApiOperationId).OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ScenarioStep>()
+            .Property(x => x.ApiParametersJson);
 
         modelBuilder.Entity<ScenarioStep>()
             .Property(x => x.DelayMs)

@@ -19,7 +19,8 @@ public sealed record PlaybackStepStateDto(
     string? VideoFileName = null,
     Guid? MediaHostId = null,
     string? DisplayKey = null,
-    string? VideoAudioMode = null);
+    string? VideoAudioMode = null,
+    Guid? ApiOperationId = null);
 
 public sealed record PlaybackRoomStateDto(
     Guid RoomId,

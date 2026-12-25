@@ -33,6 +33,7 @@ import MediaLibrary from "./pages/MediaLibrary"
 import Settings from "./pages/Settings"
 import Logs from "./pages/Logs"
 import MediaHosts from "./pages/MediaHosts"
+import Integrations from "./pages/Integrations"
 
 const ONBOARDING_SEEN_KEY = "audexa.onboarding.seen.v1"
 
@@ -367,6 +368,10 @@ export default function App() {
                 void queryClient.invalidateQueries({ queryKey: VIDEO_FILES_QUERY_KEY })
               }}
             />
+          )}
+
+          {page === "integrations" && currentRole === "Administrator" && (
+            <Integrations />
           )}
 
           {page === "mediahosts" && currentRole === "Administrator" && (

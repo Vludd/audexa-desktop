@@ -16,6 +16,8 @@ interface BackendScenarioStep {
   videoAudioMode: "Muted" | "HostOutput" | "RoomOutput" | null
   primaryLanguage?: AudioLanguage | null
   audioTracks?: Array<{ languageCode: AudioLanguage; audioFileId: string }>
+  apiOperationId?: string | null
+  apiParametersJson?: string | null
 }
 
 interface BackendScenario {
@@ -49,6 +51,8 @@ interface ScenarioPayload {
     videoAudioMode: "Muted" | "HostOutput" | "RoomOutput" | null
     primaryLanguage: AudioLanguage | null
     audioTracks: ScenarioAudioTrack[]
+    apiOperationId: string | null
+    apiParametersJson: string | null
   }>
 }
 
@@ -87,6 +91,9 @@ function mapScenario(
 
         return {
           id: step.id,
+          kind: step.apiOperationId ? "api" : step.videoFileId ? "video" : "audio",
+          apiOperationId: step.apiOperationId ?? null,
+          apiParametersJson: step.apiParametersJson?.trim() ? step.apiParametersJson : "{}",
           roomId: step.roomId ?? "",
           roomName: room?.name ?? "",
           audioFileId: step.audioFileId ?? null,
@@ -131,6 +138,8 @@ function toPayload(scenario: Scenario): ScenarioPayload {
       videoAudioMode: step.videoFileId ? (step.videoAudioMode ?? "Muted") : null,
       primaryLanguage: step.primaryLanguage ?? null,
       audioTracks: step.audioTracks ?? [],
+      apiOperationId: step.apiOperationId ?? null,
+      apiParametersJson: step.apiParametersJson?.trim() ? step.apiParametersJson : "{}",
     })),
   }
 }

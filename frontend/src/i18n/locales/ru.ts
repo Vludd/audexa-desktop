@@ -77,6 +77,7 @@ export const ru = {
     schedule: "Расписание",
     mediaLibrary: "Медиатека",
     mediaHosts: "Медиа-хосты",
+    integrations: "Интеграции",
     settings: "Настройки",
     logs: "Журнал событий",
     description: "Платформа центрального управления и автоматизации звука",

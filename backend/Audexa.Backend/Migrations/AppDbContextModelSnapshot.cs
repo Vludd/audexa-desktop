@@ -384,6 +384,40 @@ namespace Audexa.Backend.Migrations
                     b.ToTable("ScenarioStepAudioTracks");
                 });
 
+            modelBuilder.Entity("Audexa.Backend.Models.ApiIntegration", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<string>("BaseUrl").IsRequired().HasMaxLength(2048).HasColumnType("TEXT");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("TEXT");
+                    b.Property<bool>("IsEnabled").HasColumnType("INTEGER");
+                    b.Property<int>("TimeoutMs").HasColumnType("INTEGER");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<DateTime>("UpdatedAt").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.ToTable("ApiIntegrations");
+                    b.Navigation("Operations");
+                });
+
+            modelBuilder.Entity("Audexa.Backend.Models.ApiOperation", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<Guid>("IntegrationId").HasColumnType("TEXT");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("TEXT");
+                    b.Property<string>("Description").HasMaxLength(1000).HasColumnType("TEXT");
+                    b.Property<string>("Method").IsRequired().HasMaxLength(10).HasColumnType("TEXT");
+                    b.Property<string>("PathTemplate").IsRequired().HasMaxLength(2048).HasColumnType("TEXT");
+                    b.Property<string>("HeadersJson").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("BodyTemplateJson").HasColumnType("TEXT");
+                    b.Property<int?>("TimeoutMs").HasColumnType("INTEGER");
+                    b.Property<bool>("IsEnabled").HasColumnType("INTEGER");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("TEXT");
+                    b.Property<DateTime>("UpdatedAt").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("IntegrationId");
+                    b.ToTable("ApiOperations");
+                });
+
             modelBuilder.Entity("Audexa.Backend.Models.ScenarioStep", b =>
                 {
                     b.Property<Guid>("Id")
@@ -392,6 +426,9 @@ namespace Audexa.Backend.Migrations
 
                     b.Property<Guid?>("AudioFileId")
                         .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ApiOperationId").HasColumnType("TEXT");
+                    b.Property<string>("ApiParametersJson").HasColumnType("TEXT");
 
                     b.Property<string>("DisplayKey")
                         .HasMaxLength(256)
@@ -431,6 +468,7 @@ namespace Audexa.Backend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AudioFileId");
+                    b.HasIndex("ApiOperationId");
 
                     b.HasIndex("RoomId");
 
@@ -498,6 +536,25 @@ namespace Audexa.Backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Scenario");
+                });
+
+            modelBuilder.Entity("Audexa.Backend.Models.ApiOperation", b =>
+                {
+                    b.HasOne("Audexa.Backend.Models.ApiIntegration", "Integration")
+                        .WithMany("Operations")
+                        .HasForeignKey("IntegrationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Integration");
+                });
+
+            modelBuilder.Entity("Audexa.Backend.Models.ScenarioStep", b =>
+                {
+                    b.HasOne("Audexa.Backend.Models.ApiOperation", "ApiOperation")
+                        .WithMany()
+                        .HasForeignKey("ApiOperationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                    b.Navigation("ApiOperation");
                 });
 
             modelBuilder.Entity("Audexa.Backend.Models.ScenarioStep", b =>

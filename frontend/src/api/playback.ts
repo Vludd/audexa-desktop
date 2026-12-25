@@ -55,6 +55,7 @@ export interface PlaybackStepState {
   mediaHostId: string | null
   displayKey: string | null
   videoAudioMode: "Muted" | "HostOutput" | "RoomOutput" | null
+  apiOperationId?: string | null
 }
 
 export interface PlaybackState {

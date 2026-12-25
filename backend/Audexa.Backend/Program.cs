@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Audexa.Backend.Logging;
 using Audexa.Backend.Hubs;
 using Audexa.Backend.Security;
+using Audexa.Backend.Services.ApiGateway;
 using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -55,6 +56,13 @@ builder.Services.AddSingleton(fileLoggerProvider);
 // Services
 
 builder.Services.AddControllers();
+builder.Services.AddHttpClient("ApiGateway", client =>
+{
+    client.Timeout = Timeout.InfiniteTimeSpan;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false
+});
 builder.Services.AddScoped<AppIdentityService>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -114,6 +122,9 @@ builder.Services.AddScoped<IAudioSettingsService, AudioSettingsService>();
 builder.Services.AddScoped<IAudioDiagnosticsService, AudioDiagnosticsService>();
 builder.Services.AddScoped<RoomService>();
 builder.Services.AddScoped<ScenarioService>();
+builder.Services.AddScoped<ApiRequestValidator>();
+builder.Services.AddScoped<ApiGatewayService>();
+builder.Services.AddScoped<ApiRequestExecutor>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<MediaHostRegistry>();
 builder.Services.AddScoped<MediaHostPairingService>();
@@ -194,12 +205,14 @@ app.Use(async (context, next) =>
         path.StartsWithSegments("/api/media-hosts") && (path.Value?.Contains("agent-credential", StringComparison.OrdinalIgnoreCase) == true) ||
         path.StartsWithSegments("/api/video") && (path.Value?.Contains("agent-download", StringComparison.OrdinalIgnoreCase) == true) ||
         path.StartsWithSegments("/api/audio-diagnostics") ||
-        path.StartsWithSegments("/api/updates");
+        path.StartsWithSegments("/api/updates") ||
+        path.StartsWithSegments("/api/integrations") && !isReadOnly;
 
     var operatorWriteAllowed = path.StartsWithSegments("/api/playback") ||
         path.StartsWithSegments("/api/schedules") ||
         path.StartsWithSegments("/api/rooms") ||
-        path.StartsWithSegments("/api/scenarios");
+        path.StartsWithSegments("/api/scenarios") ||
+        path.StartsWithSegments("/api/operations");
 
     var viewerDenied = !isReadOnly || path.StartsWithSegments("/api/logs") ||
         path.StartsWithSegments("/api/audio-diagnostics");
