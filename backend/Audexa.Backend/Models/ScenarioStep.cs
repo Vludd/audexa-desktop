@@ -10,6 +10,9 @@ public class ScenarioStep
 
     public int Order { get; set; }
 
+    /// <summary>Explicit step type: audio, video or api.</summary>
+    public string Kind { get; set; } = "audio";
+
     public Guid? RoomId { get; set; }
 
     public Room? Room { get; set; }

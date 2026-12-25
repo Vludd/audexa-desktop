@@ -67,7 +67,7 @@ public sealed class ScenarioService
             steps.Select(x => new StepInput(
                 x.RoomId, x.AudioFileId, x.DelayMs, x.TranslationAudioFileId,
                 x.VideoFileId, x.MediaHostId, x.DisplayKey, x.VideoAudioMode,
-                x.PrimaryLanguage, x.AudioTracks, x.ApiOperationId, x.ApiParametersJson)).ToList(),
+                x.PrimaryLanguage, x.AudioTracks, x.ApiOperationId, x.ApiParametersJson, x.Kind)).ToList(),
             cancellationToken);
 
         if (normalized.Status == "active" && steps.Count == 0)
@@ -98,7 +98,7 @@ public sealed class ScenarioService
                 index,
                 step.RoomId, step.AudioFileId, step.DelayMs, step.TranslationAudioFileId,
                 step.VideoFileId, step.MediaHostId, step.DisplayKey, step.VideoAudioMode,
-                step.PrimaryLanguage, step.AudioTracks, step.ApiOperationId, step.ApiParametersJson))
+                step.PrimaryLanguage, step.AudioTracks, step.ApiOperationId, step.ApiParametersJson, step.Kind))
             .ToList();
 
         _db.Scenarios.Add(scenario);
@@ -141,7 +141,7 @@ public sealed class ScenarioService
             requestedSteps.Select(x => new StepInput(
                 x.RoomId, x.AudioFileId, x.DelayMs, x.TranslationAudioFileId,
                 x.VideoFileId, x.MediaHostId, x.DisplayKey, x.VideoAudioMode,
-                x.PrimaryLanguage, x.AudioTracks, x.ApiOperationId, x.ApiParametersJson)).ToList(),
+                x.PrimaryLanguage, x.AudioTracks, x.ApiOperationId, x.ApiParametersJson, x.Kind)).ToList(),
             cancellationToken);
 
         if (normalized.Status == "active" && requestedSteps.Count == 0)
@@ -185,7 +185,7 @@ public sealed class ScenarioService
                 index,
                 step.RoomId, step.AudioFileId, step.DelayMs, step.TranslationAudioFileId,
                 step.VideoFileId, step.MediaHostId, step.DisplayKey, step.VideoAudioMode,
-                step.PrimaryLanguage, step.AudioTracks, step.ApiOperationId, step.ApiParametersJson))
+                step.PrimaryLanguage, step.AudioTracks, step.ApiOperationId, step.ApiParametersJson, step.Kind))
             .ToList();
 
         if (newSteps.Count > 0)
@@ -309,9 +309,20 @@ public sealed class ScenarioService
                         errors.Add($"Step {number}: translation output '{route.OutputId}' is unavailable.");
                 }
             }
-            var isApiStep = step.ApiOperationId.HasValue;
-            if (!step.AudioFileId.HasValue && !step.VideoFileId.HasValue && !isApiStep)
-                errors.Add($"Step {number}: select an audio file, video file or API operation.");
+            var stepKind = NormalizeStepKind(step.Kind, step.ApiOperationId, step.VideoFileId);
+            var isApiStep = stepKind == "api";
+            if (stepKind is not ("audio" or "video" or "api"))
+                errors.Add($"Step {number}: unsupported step type '{step.Kind}'.");
+            if (stepKind == "audio" && step.VideoFileId.HasValue)
+                errors.Add($"Step {number}: audio steps cannot contain a video file.");
+            if (stepKind == "video" && !step.VideoFileId.HasValue)
+                errors.Add($"Step {number}: select a video file.");
+            if (stepKind == "audio" && !step.AudioFileId.HasValue && step.AudioTracks.Count == 0)
+                errors.Add($"Step {number}: select an audio file.");
+            if (stepKind == "api" && !step.ApiOperationId.HasValue)
+                errors.Add($"Step {number}: select an API operation.");
+            if (step.ApiOperationId.HasValue && stepKind != "api")
+                errors.Add($"Step {number}: API operation requires API step type.");
             if (isApiStep)
             {
                 if (step.ApiOperation is null)
@@ -379,8 +390,6 @@ public sealed class ScenarioService
                         foreach (var output in outputs)
                             if (!_audioDevices.HasOutput(settings!.DeviceId!, output)) errors.Add($"Step {number}: output '{output}' is unavailable.");
                 }
-                if (step.AudioFileId.HasValue)
-                    errors.Add($"Step {number}: a video step uses its own soundtrack; a separate audio file is not supported in the same step.");
             }
 
             if (step.DelayMs < 0) errors.Add($"Step {number}: delay cannot be negative.");
@@ -426,8 +435,21 @@ public sealed class ScenarioService
             var number = index + 1;
             var hasAudio = step.AudioFileId.HasValue;
             var hasVideo = step.VideoFileId.HasValue;
-            var hasApi = step.ApiOperationId.HasValue;
+            var stepKind = NormalizeStepKind(step.Kind, step.ApiOperationId, step.VideoFileId);
+            var hasApi = stepKind == "api";
             var mode = NormalizeVideoAudioMode(step.VideoAudioMode, hasVideo);
+            if (stepKind is not ("audio" or "video" or "api"))
+                errors.Add($"Step {number}: unsupported step type '{step.Kind}'.");
+            if (stepKind == "audio" && hasVideo)
+                errors.Add($"Step {number}: audio steps cannot contain a video file.");
+            if (stepKind == "video" && !hasVideo)
+                errors.Add($"Step {number}: select a video file.");
+            if (stepKind == "audio" && !hasAudio && (step.AudioTracks?.Count ?? 0) == 0)
+                errors.Add($"Step {number}: select an audio file.");
+            if (stepKind == "api" && !hasApi)
+                errors.Add($"Step {number}: select an API operation.");
+            if (step.ApiOperationId.HasValue && stepKind != "api")
+                errors.Add($"Step {number}: API operation requires API step type.");
             if (hasApi)
             {
                 if (hasAudio || hasVideo || step.RoomId.HasValue || step.TranslationAudioFileId.HasValue ||
@@ -446,9 +468,10 @@ public sealed class ScenarioService
             }
             if (!string.IsNullOrWhiteSpace(step.ApiParametersJson))
                 errors.Add($"Step {number}: ApiParametersJson can only be used with an API operation.");
-            if (hasAudio && hasVideo) errors.Add($"Step {number}: a step cannot combine audio and video sources.");
             if (hasVideo && mode is not ("Muted" or "HostOutput" or "RoomOutput"))
                 errors.Add($"Step {number}: unsupported video audio mode '{step.VideoAudioMode}'.");
+            if (hasVideo && hasAudio && mode != "Muted")
+                errors.Add($"Step {number}: when a separate audio source is selected, the video soundtrack must be muted.");
 
             if (!hasAudio && !hasVideo)
                 errors.Add($"Step {number}: select an audio file or video file.");
@@ -487,8 +510,6 @@ public sealed class ScenarioService
 
             if (hasVideo && mode == "RoomOutput" && step.RoomId is null)
                 errors.Add($"Step {number}: RoomId is required for video audio routed to a room.");
-            if (hasVideo && step.AudioFileId.HasValue)
-                errors.Add($"Step {number}: a video step uses its own soundtrack. Do not attach a separate audio file; select RoomOutput to route the video's soundtrack to the room.");
             var tracks = step.AudioTracks ?? [];
             if (tracks.Count > 0)
             {
@@ -647,15 +668,24 @@ public sealed class ScenarioService
         }
     }
 
+    private static string NormalizeStepKind(string? kind, Guid? apiOperationId, Guid? videoFileId)
+    {
+        if (string.IsNullOrWhiteSpace(kind))
+            return apiOperationId.HasValue ? "api" : videoFileId.HasValue ? "video" : "audio";
+
+        return kind.Trim().ToLowerInvariant();
+    }
+
     private static ScenarioStep ToEntity(
         Guid scenarioId, int order, Guid? roomId, Guid? audioFileId, int delayMs,
         Guid? translationAudioFileId, Guid? videoFileId, Guid? mediaHostId,
         string? displayKey, string? videoAudioMode, string? primaryLanguage,
-        IReadOnlyList<ScenarioStepAudioTrackRequest>? audioTracks, Guid? apiOperationId, string? apiParametersJson)
+        IReadOnlyList<ScenarioStepAudioTrackRequest>? audioTracks, Guid? apiOperationId, string? apiParametersJson, string? kind)
     {
         var step = new ScenarioStep
         {
             Id = Guid.NewGuid(), ScenarioId = scenarioId, Order = order,
+            Kind = NormalizeStepKind(kind, apiOperationId, videoFileId),
             RoomId = roomId, AudioFileId = audioFileId,
             TranslationAudioFileId = translationAudioFileId,
             VideoFileId = videoFileId, MediaHostId = mediaHostId,
@@ -690,7 +720,7 @@ public sealed class ScenarioService
                 x.DisplayKey, x.VideoAudioMode, x.PrimaryLanguage,
                 x.AudioTracks.OrderBy(track => track.LanguageCode)
                     .Select(track => new ScenarioStepAudioTrackDto(track.LanguageCode, track.AudioFileId)).ToList(),
-                x.ApiOperationId, x.ApiParametersJson)).ToList());
+                x.ApiOperationId, x.ApiParametersJson, x.Kind)).ToList());
     }
 
     private static void ValidateApiParameters(string? json, int stepNumber, List<string> errors)
@@ -727,7 +757,7 @@ public sealed class ScenarioService
         Guid? RoomId, Guid? AudioFileId, int DelayMs, Guid? TranslationAudioFileId,
         Guid? VideoFileId, Guid? MediaHostId, string? DisplayKey, string? VideoAudioMode,
         string? PrimaryLanguage, IReadOnlyList<ScenarioStepAudioTrackRequest>? AudioTracks,
-        Guid? ApiOperationId, string? ApiParametersJson);
+        Guid? ApiOperationId, string? ApiParametersJson, string? Kind);
 }
 
 public sealed class ScenarioValidationException : Exception

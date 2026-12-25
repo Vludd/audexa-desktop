@@ -9,7 +9,7 @@ export interface ScenarioAudioTrack {
 
 export interface ScenarioStep {
   id: string
-  kind?: "audio" | "video" | "api"
+  kind: "audio" | "video" | "api"
   apiOperationId: EntityId | null
   apiParametersJson: string
   roomId: EntityId

@@ -248,6 +248,12 @@ public class AppDbContext : DbContext
             .IsRequired();
 
         modelBuilder.Entity<ScenarioStep>()
+            .Property(x => x.Kind)
+            .IsRequired()
+            .HasMaxLength(16)
+            .HasDefaultValue("audio");
+
+        modelBuilder.Entity<ScenarioStep>()
             .HasOne(x => x.Room).WithMany()
             .HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
 

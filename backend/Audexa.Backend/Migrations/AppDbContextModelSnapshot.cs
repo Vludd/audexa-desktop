@@ -252,6 +252,12 @@ namespace Audexa.Backend.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("audio");
+
                     b.Property<Guid>("ScenarioId")
                         .HasColumnType("TEXT");
 

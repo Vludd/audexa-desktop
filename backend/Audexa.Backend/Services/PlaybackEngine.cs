@@ -145,9 +145,22 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
             var hasAudioSource = step.AudioFileId.HasValue || step.AudioTracks.Count > 0;
             var hasVideoSource = step.VideoFileId.HasValue;
             var hasApiSource = step.ApiOperationId.HasValue;
-            if ((hasAudioSource ? 1 : 0) + (hasVideoSource ? 1 : 0) + (hasApiSource ? 1 : 0) != 1)
-                throw new PlaybackException("INVALID_STEP_SOURCE", "Each scenario step must contain exactly one media source or API operation.");
-            if (hasApiSource)
+            var stepKind = string.IsNullOrWhiteSpace(step.Kind)
+                ? (hasApiSource ? "api" : hasVideoSource ? "video" : "audio")
+                : step.Kind.Trim().ToLowerInvariant();
+
+            if (stepKind is not ("audio" or "video" or "api"))
+                throw new PlaybackException("INVALID_STEP_KIND", $"Unsupported scenario step type '{step.Kind}'.");
+            if (stepKind == "audio" && (!hasAudioSource || hasVideoSource || hasApiSource))
+                throw new PlaybackException("INVALID_STEP_SOURCE", "Audio steps require an audio source and cannot contain video or API sources.");
+            if (stepKind == "video" && (!hasVideoSource || hasApiSource))
+                throw new PlaybackException("INVALID_STEP_SOURCE", "Video steps require a video source and cannot contain an API operation.");
+            if (stepKind == "api" && (!hasApiSource || hasAudioSource || hasVideoSource))
+                throw new PlaybackException("INVALID_STEP_SOURCE", "API steps require an API operation and cannot contain media sources.");
+            if (hasApiSource && stepKind != "api")
+                throw new PlaybackException("INVALID_STEP_KIND", "API operation requires API step type.");
+
+            if (stepKind == "api")
             {
                 if (step.ApiOperation is null)
                     throw new PlaybackException("API_OPERATION_NOT_FOUND", $"API operation '{step.ApiOperationId}' was not found.");
@@ -871,18 +884,32 @@ public sealed class PlaybackEngine : IPlaybackEngine, IDisposable
                                 roomAudioCts?.Token ?? cancellationToken);
                             if (runtime is not null)
                             {
-                                roomAudioTask = PlayVideoAudioAsync(
-                                    deviceId!,
-                                    mappings[step.RoomId!.Value],
-                                    step.VideoFile!,
-                                    runtime,
-                                    () => session.PauseRequested,
-                                    roomAudioCts!.Token);
+                                var roomOutputs = mappings[step.RoomId!.Value];
+                                if (step.AudioTracks.Count > 0)
+                                {
+                                    roomAudioTask = PlayMultilingualFileAsync(
+                                        deviceId!, roomOutputs, step, translationRoutes,
+                                        stepNumber, runtime, roomAudioCts!.Token);
+                                }
+                                else if (step.AudioFile is not null)
+                                {
+                                    roomAudioTask = PlayFileAsync(
+                                        deviceId!, roomOutputs, step.AudioFile,
+                                        step.TranslationAudioFile, translationOutputId,
+                                        scenario, step, stepNumber, steps.Count,
+                                        runtime, roomAudioCts!.Token);
+                                }
+                                else
+                                {
+                                    roomAudioTask = PlayVideoAudioAsync(
+                                        deviceId!, roomOutputs, step.VideoFile!, runtime,
+                                        () => session.PauseRequested, roomAudioCts!.Token);
+                                }
                             }
-                            if (roomAudioTask is not null &&
-                                await Task.WhenAny(videoTask, roomAudioTask) == roomAudioTask)
-                                await roomAudioTask;
-                            await videoTask;
+                            if (roomAudioTask is not null)
+                                await Task.WhenAll(videoTask, roomAudioTask);
+                            else
+                                await videoTask;
                         }
                         catch
                         {

@@ -562,16 +562,41 @@ export function useScenarios({
         const number = index + 1
         const hasAudio = Boolean(step.audioFileId)
         const hasVideo = Boolean(step.videoFileId)
-        const hasApi = Boolean(step.apiOperationId) || step.kind === "api"
+        const isApiStep = step.kind === "api"
+        const isVideoStep = step.kind === "video"
 
-        if (hasApi) {
+        if (isApiStep) {
           if (!step.apiOperationId) errors.push(`Шаг ${number}: выберите API-операцию.`)
           try {
             const parameters = JSON.parse(step.apiParametersJson || "{}")
             if (!parameters || Array.isArray(parameters) || typeof parameters !== "object") throw new Error("JSON object expected")
-          } catch { errors.push(`Шаг ${number}: параметры API должны быть корректным JSON-объектом.`) }
+          } catch {
+            errors.push(`Шаг ${number}: параметры API должны быть корректным JSON-объектом.`)
+          }
           if (step.delay < 0) errors.push(t("scenarios.validation.delayNonnegative", { number }))
           return
+        }
+
+        if (step.kind === "audio" && !hasAudio) {
+          errors.push(`Шаг ${number}: ${t("scenarios.steps.audioUnavailableStep")}`)
+        }
+        if (step.kind === "audio" && hasVideo) {
+          errors.push(`Шаг ${number}: ${t("scenarios.steps.audioCannotContainVideo")}`)
+        }
+
+        // Audio configuration is optional for Video steps, but if present it must be valid.
+        if (hasAudio) {
+          if (!step.roomId || !rooms.some((room) => room.id === step.roomId)) {
+            errors.push(`Шаг ${number}: ${t("scenarios.steps.roomUnavailableStep")}`)
+          } else if (roomIdsWithoutOutputs.has(step.roomId)) {
+            errors.push(`Шаг ${number}: ${t("scenarios.steps.roomOutputUnavailable")}`)
+          }
+          if (!audioFiles.some((file) => file.id === step.audioFileId)) {
+            errors.push(`Шаг ${number}: ${t("scenarios.steps.audioUnavailableStep")}`)
+          }
+          if (step.translationAudioFileId && !audioFiles.some((file) => file.id === step.translationAudioFileId)) {
+            errors.push(`Шаг ${number}: ${t("scenarios.steps.translationFileUnavailable")}`)
+          }
         }
 
         if (step.primaryLanguage !== null || step.audioTracks.length > 0) {
@@ -599,31 +624,11 @@ export function useScenarios({
           }
         }
 
-        if (!hasAudio && !hasVideo) {
-          errors.push(`Шаг ${number}: ${t("scenarios.steps.mediaStepRequired")}`)
-        }
-        if (hasAudio && hasVideo) {
-          errors.push(`Шаг ${number}: ${t("scenarios.steps.exclusiveMedia")}`)
-        }
-
-        if (hasAudio) {
-          if (!step.roomId || !rooms.some((room) => room.id === step.roomId)) {
-            errors.push(`Шаг ${number}: ${t("scenarios.steps.roomUnavailableStep")}`)
-          } else if (roomIdsWithoutOutputs.has(step.roomId)) {
-            errors.push(`Шаг ${number}: ${t("scenarios.steps.roomOutputUnavailable")}`)
-          }
-          if (!audioFiles.some((file) => file.id === step.audioFileId)) {
-            errors.push(`Шаг ${number}: ${t("scenarios.steps.audioUnavailableStep")}`)
-          }
-          if (step.translationAudioFileId && !audioFiles.some((file) => file.id === step.translationAudioFileId)) {
-            errors.push(`Шаг ${number}: ${t("scenarios.steps.translationFileUnavailable")}`)
-          }
-        }
-
-        if (hasVideo) {
+        if (isVideoStep) {
           const video = videoFiles.find((file) => file.id === step.videoFileId)
           const host = mediaHosts.find((item) => item.id === step.mediaHostId)
-          if (!video) errors.push(`Шаг ${number}: ${t("scenarios.steps.videoUnavailable")}`)
+          if (!step.videoFileId) errors.push(`Шаг ${number}: ${t("scenarios.steps.videoRequired")}`)
+          else if (!video) errors.push(`Шаг ${number}: ${t("scenarios.steps.videoUnavailable")}`)
           if (!host) errors.push(`Шаг ${number}: ${t("scenarios.steps.hostRequired")}`)
           else {
             if (host.status.toLowerCase() !== "online") errors.push(`Шаг ${number}: ${t("scenarios.steps.hostOffline", { name: host.name })}`)
@@ -632,6 +637,9 @@ export function useScenarios({
             }
           }
 
+          if (hasAudio && step.videoAudioMode !== "Muted") {
+            errors.push(`Шаг ${number}: ${t("scenarios.steps.videoMustBeMutedWithSeparateAudio")}`)
+          }
           if (!["Muted", "HostOutput", "RoomOutput"].includes(step.videoAudioMode ?? "Muted")) {
             errors.push(`Шаг ${number}: неизвестный режим аудио видео.`)
           }
@@ -641,9 +649,6 @@ export function useScenarios({
             } else if (roomIdsWithoutOutputs.has(step.roomId)) {
               errors.push(`Шаг ${number}: ${t("scenarios.steps.roomOutputUnavailable")}`)
             }
-          }
-          if (step.translationAudioFileId) {
-            errors.push(`Шаг ${number}: ${t("scenarios.steps.translationVideoUnsupported")}`)
           }
           if (video?.durationMs == null || video.durationMs <= 0) {
             warnings.push(`Шаг ${number}: ${t("scenarios.steps.videoDurationUnknown")}`)
@@ -699,43 +704,63 @@ function canPersistScenario(
   if (!scenario.name.trim()) return false
   if (scenario.status === "active" && scenario.steps.length === 0) return false
 
+  const isValidAudioConfiguration = (step: ScenarioStep): boolean => {
+    if (!step.audioFileId || !audioFiles.some((file) => file.id === step.audioFileId)) return false
+    if (!step.roomId || !rooms.some((room) => room.id === step.roomId)) return false
+
+    const validTracks = step.primaryLanguage === null && step.audioTracks.length === 0 || (
+      Boolean(step.primaryLanguage) &&
+      ["ru", "kk", "en"].every((language) => step.audioTracks.some((track) => track.languageCode === language)) &&
+      step.audioTracks.every((track) => audioFiles.some((file) => file.id === track.audioFileId)) &&
+      new Set(step.audioTracks.map((track) => track.audioFileId)).size === step.audioTracks.length &&
+      step.audioTracks.some((track) => track.languageCode === step.primaryLanguage && track.audioFileId === step.audioFileId)
+    )
+
+    return validTracks &&
+      (step.translationAudioFileId === null ||
+        audioFiles.some((file) => file.id === step.translationAudioFileId))
+  }
+
   return scenario.steps.every((step) => {
-    const hasAudio = Boolean(step.audioFileId)
-    const hasVideo = Boolean(step.videoFileId)
-    const hasApi = Boolean(step.apiOperationId) || step.kind === "api"
-    if (hasApi) {
-      if (!step.apiOperationId || hasAudio || hasVideo || !Number.isFinite(step.delay) || step.delay < 0) return false
-      try { const value = JSON.parse(step.apiParametersJson || "{}"); return Boolean(value) && typeof value === "object" && !Array.isArray(value) } catch { return false }
-    }
-    if (hasAudio === hasVideo) return false
     if (!Number.isFinite(step.delay) || step.delay < 0) return false
 
-    if (hasAudio) {
-      const validTracks = step.primaryLanguage === null && step.audioTracks.length === 0 || (
-        Boolean(step.primaryLanguage) &&
-        ["ru", "kk", "en"].every((language) => step.audioTracks.some((track) => track.languageCode === language)) &&
-        step.audioTracks.every((track) => audioFiles.some((file) => file.id === track.audioFileId)) &&
-        new Set(step.audioTracks.map((track) => track.audioFileId)).size === step.audioTracks.length &&
-        step.audioTracks.some((track) => track.languageCode === step.primaryLanguage && track.audioFileId === step.audioFileId)
-      )
-      return Boolean(step.roomId) &&
-        rooms.some((room) => room.id === step.roomId) &&
-        audioFiles.some((file) => file.id === step.audioFileId) &&
-        validTracks &&
-        (step.translationAudioFileId === null ||
-          audioFiles.some((file) => file.id === step.translationAudioFileId))
+    if (step.kind === "api") {
+      if (!step.apiOperationId || step.audioFileId || step.videoFileId) return false
+      try {
+        const value = JSON.parse(step.apiParametersJson || "{}")
+        return Boolean(value) && typeof value === "object" && !Array.isArray(value)
+      } catch {
+        return false
+      }
     }
 
-    const host = mediaHosts.find((item) => item.id === step.mediaHostId)
-    const validHost = Boolean(host) &&
-      Boolean(step.displayKey) &&
-      host!.displays.some((display) => display.displayKey === step.displayKey)
-    const validRoomOutput = step.videoAudioMode !== "RoomOutput" ||
-      (Boolean(step.roomId) && rooms.some((room) => room.id === step.roomId))
-    return videoFiles.some((file) => file.id === step.videoFileId) &&
-      validHost &&
-      validRoomOutput &&
-      !step.translationAudioFileId &&
-      ["Muted", "HostOutput", "RoomOutput"].includes(step.videoAudioMode ?? "Muted")
+    if (step.kind === "audio") {
+      return !step.videoFileId && isValidAudioConfiguration(step)
+    }
+
+    if (step.kind === "video") {
+      const videoExists = Boolean(step.videoFileId) &&
+        videoFiles.some((file) => file.id === step.videoFileId)
+      const host = mediaHosts.find((item) => item.id === step.mediaHostId)
+      const validHost = Boolean(host) &&
+        Boolean(step.displayKey) &&
+        host!.displays.some((display) => display.displayKey === step.displayKey)
+      const hasAnyAudioConfiguration = Boolean(
+        step.audioFileId || step.translationAudioFileId || step.audioTracks.length > 0,
+      )
+      const validAudio = !hasAnyAudioConfiguration || isValidAudioConfiguration(step)
+      const validRoomOutput = step.videoAudioMode !== "RoomOutput" ||
+        (Boolean(step.roomId) && rooms.some((room) => room.id === step.roomId))
+      const separateAudioModeValid = !step.audioFileId || step.videoAudioMode === "Muted"
+
+      return videoExists &&
+        validHost &&
+        validAudio &&
+        validRoomOutput &&
+        separateAudioModeValid &&
+        ["Muted", "HostOutput", "RoomOutput"].includes(step.videoAudioMode ?? "Muted")
+    }
+
+    return false
   })
 }

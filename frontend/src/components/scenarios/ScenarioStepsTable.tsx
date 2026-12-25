@@ -146,24 +146,41 @@ export default function ScenarioStepsTable({
   }, [steps, mediaHosts, onUpdateStep])
 
   const handleRoomChange = (step: ScenarioStep, roomId: string) => {
+    if (roomId === "__clear__") {
+      onUpdateStep(step.id, { roomId: "", roomName: "" })
+      return
+    }
+
     const room = rooms.find((item) => item.id === roomId)
     onUpdateStep(step.id, { roomId, roomName: room?.name ?? "" })
   }
 
   const handleAudioChange = (step: ScenarioStep, fileId: string) => {
+    if (fileId === "__clear__") {
+      const videoDuration = step.videoFileId
+        ? (videoFiles.find((item) => item.id === step.videoFileId)?.durationMs ?? 0) / 1000
+        : 0
+      onUpdateStep(step.id, {
+        audioFileId: null,
+        file: "",
+        primaryLanguage: null,
+        audioTracks: [],
+        translationAudioFileId: null,
+        translationFile: "",
+        translationDuration: 0,
+        duration: videoDuration,
+      })
+      return
+    }
+
     const file = audioFiles.find((item) => item.id === fileId)
     onUpdateStep(step.id, {
       audioFileId: file?.id ?? null,
       file: file?.filename ?? "",
-      duration: file?.duration ?? 0,
+      duration: Math.max(file?.duration ?? 0, step.videoFileId ? (videoFiles.find((item) => item.id === step.videoFileId)?.durationMs ?? 0) / 1000 : 0),
       primaryLanguage: null,
       audioTracks: [],
-      videoFileId: null,
-      videoName: "",
-      mediaHostId: null,
-      mediaHostName: "",
-      displayKey: null,
-      videoAudioMode: null,
+      ...(step.videoFileId ? { videoAudioMode: "Muted" as const } : {}),
     })
   }
 
@@ -180,10 +197,11 @@ export default function ScenarioStepsTable({
       audioTracks: nextTracks,
       audioFileId: primaryFile?.id ?? null,
       file: primaryFile?.filename ?? "",
-      duration: trackDuration,
+      duration: Math.max(trackDuration, step.videoFileId ? (videoFiles.find((item) => item.id === step.videoFileId)?.durationMs ?? 0) / 1000 : 0),
       translationAudioFileId: null,
       translationFile: "",
       translationDuration: 0,
+      ...(step.videoFileId ? { videoAudioMode: "Muted" as const } : {}),
     })
   }
 
@@ -197,7 +215,8 @@ export default function ScenarioStepsTable({
       primaryLanguage: languageCode,
       audioFileId: primaryFile?.id ?? null,
       file: primaryFile?.filename ?? "",
-      duration: trackDuration,
+      duration: Math.max(trackDuration, step.videoFileId ? (videoFiles.find((item) => item.id === step.videoFileId)?.durationMs ?? 0) / 1000 : 0),
+      ...(step.videoFileId ? { videoAudioMode: "Muted" as const } : {}),
     })
   }
 
@@ -228,8 +247,9 @@ export default function ScenarioStepsTable({
           const selectedDisplay = selectedDisplayIndex >= 0
             ? selectedDisplays[selectedDisplayIndex]
             : undefined
-          const isApiStep = step.kind === "api" || Boolean(step.apiOperationId)
-          const isVideoStep = !isApiStep && (step.kind === "video" || Boolean(step.videoFileId))
+          const stepKind = step.kind ?? (step.apiOperationId ? "api" : step.videoFileId ? "video" : "audio")
+          const isApiStep = stepKind === "api"
+          const isVideoStep = stepKind === "video"
           const isMultilingualStep = step.audioTracks.length > 0 || step.primaryLanguage !== null
           const videoAudioMode = step.videoAudioMode ?? "Muted"
           const videoAudioModeLabel = {
@@ -237,9 +257,10 @@ export default function ScenarioStepsTable({
             HostOutput: t("scenarios.steps.videoAudioHostOutput"),
             RoomOutput: t("scenarios.steps.videoAudioRoomOutput"),
           }[videoAudioMode]
+          const requiresRoomOutput = !isVideoStep || step.videoAudioMode === "RoomOutput" ||
+            Boolean(step.audioFileId || step.audioTracks.length > 0)
           const hasRoomOutputIssue =
-            Boolean(step.roomId) &&
-            !isApiStep && (!isVideoStep || step.videoAudioMode === "RoomOutput") &&
+            Boolean(step.roomId) && !isApiStep && requiresRoomOutput &&
             roomIdsWithoutOutputs.has(step.roomId)
 
           return (
@@ -331,9 +352,9 @@ export default function ScenarioStepsTable({
               </header>
 
               <div className="min-w-0 space-y-3 p-3">
-                <Field label="Тип шага">
+                <Field label={t("scenarios.steps.stepType")}>
                   <Select
-                    value={isApiStep ? "api" : isVideoStep ? "video" : "audio"}
+                    value={stepKind}
                     onValueChange={(kind) => {
                       if (kind === "api") onUpdateStep(step.id, {
                         kind: "api", roomId: "", roomName: "", audioFileId: null, file: "",
@@ -344,40 +365,46 @@ export default function ScenarioStepsTable({
                       })
                       else onUpdateStep(step.id, {
                         kind: kind as "audio" | "video", apiOperationId: null, apiParametersJson: "{}",
-                        ...(kind === "audio" ? { videoFileId: null, videoName: "", mediaHostId: null, mediaHostName: "", displayKey: null, videoAudioMode: null } : { audioFileId: null, file: "", translationAudioFileId: null, translationFile: "", translationDuration: 0, primaryLanguage: null, audioTracks: [] }),
+                        ...(kind === "audio"
+                          ? { videoFileId: null, videoName: "", mediaHostId: null, mediaHostName: "", displayKey: null, videoAudioMode: null }
+                          : step.audioFileId || step.audioTracks.length > 0 ? { videoAudioMode: "Muted" as const } : {}),
                       })
                     }}
                   >
-                    <SelectTrigger className="h-9 w-full text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-9 w-full text-xs">
+                      <SelectValue>
+                        {isApiStep ? t("scenarios.steps.kindApi") : isVideoStep ? t("scenarios.steps.kindVideo") : t("scenarios.steps.kindAudio")}
+                      </SelectValue>
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="audio">Аудио</SelectItem>
-                      <SelectItem value="video">Видео</SelectItem>
-                      <SelectItem value="api">API-запрос</SelectItem>
+                      <SelectItem value="audio">{t("scenarios.steps.kindAudio")}</SelectItem>
+                      <SelectItem value="video">{t("scenarios.steps.kindVideo")}</SelectItem>
+                      <SelectItem value="api">{t("scenarios.steps.kindApi")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
 
                 {isApiStep ? (
                   <div className="space-y-3 rounded-md border border-primary/20 bg-primary/5 p-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold"><span className="rounded bg-primary/10 px-2 py-1 text-primary">API</span> Вызов интеграции</div>
-                    <Field label="API-операция">
+                    <div className="flex items-center gap-2 text-xs font-semibold"><span className="rounded bg-primary/10 px-2 py-1 text-primary">API</span> {t("scenarios.steps.apiCall")}</div>
+                    <Field label={t("scenarios.steps.apiOperation")}>
                       <Select value={step.apiOperationId ?? "__none__"} onValueChange={(id) => {
                         const selected = apiOptions.find((item) => item.operation.id === id)
                         onUpdateStep(step.id, { apiOperationId: selected?.operation.id ?? null, apiParametersJson: step.apiParametersJson || "{}" })
                       }}>
-                        <SelectTrigger className="h-9 w-full text-xs"><SelectValue placeholder="Выберите операцию">{(() => { const item = apiOptions.find((option) => option.operation.id === step.apiOperationId); return item ? `${item.integration.name} · ${item.operation.name}` : "Выберите операцию" })()}</SelectValue></SelectTrigger>
+                        <SelectTrigger className="h-9 w-full text-xs"><SelectValue placeholder={t("scenarios.steps.chooseApiOperation")}>{(() => { const item = apiOptions.find((option) => option.operation.id === step.apiOperationId); return item ? `${item.integration.name} · ${item.operation.name}` : t("scenarios.steps.chooseApiOperation") })()}</SelectValue></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__none__">Выберите операцию</SelectItem>
+                          <SelectItem value="__none__">{t("scenarios.steps.chooseApiOperation")}</SelectItem>
                           {apiOptions.map(({ integration, operation }) => <SelectItem key={operation.id} value={operation.id}>{integration.name} · {operation.name} ({operation.method})</SelectItem>)}
                         </SelectContent>
                       </Select>
-                      {apiOptionsLoading && <span className="text-[10px] text-muted-foreground">Загрузка операций…</span>}
-                      {apiOptionsError && <span className="text-[10px] text-destructive">Не удалось загрузить каталог интеграций.</span>}
-                      {!apiOptionsLoading && apiOptions.length === 0 && <span className="text-[10px] text-amber-600">Нет включённых операций. Сначала создайте их в разделе «Интеграции».</span>}
+                      {apiOptionsLoading && <span className="text-[10px] text-muted-foreground">{t("scenarios.steps.apiOperationsLoading")}</span>}
+                      {apiOptionsError && <span className="text-[10px] text-destructive">{t("scenarios.steps.apiOperationsLoadFailed")}</span>}
+                      {!apiOptionsLoading && apiOptions.length === 0 && <span className="text-[10px] text-amber-600">{t("scenarios.steps.apiOperationsEmpty")}</span>}
                     </Field>
                     {step.apiOperationId && (() => {
                       const selected = apiOptions.find((item) => item.operation.id === step.apiOperationId)
-                      return selected ? <div className="rounded-md bg-background/70 px-3 py-2 text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">{selected.operation.method}</span> {selected.integration.baseUrl}{selected.operation.pathTemplate}<br />{selected.operation.description || selected.integration.description || "Без описания"}</div> : <div className="text-[11px] text-amber-600">Операция недоступна или отключена. Выберите другую.</div>
+                      return selected ? <div className="rounded-md bg-background/70 px-3 py-2 text-[11px] text-muted-foreground"><span className="font-semibold text-foreground">{selected.operation.method}</span> {selected.integration.baseUrl}{selected.operation.pathTemplate}<br />{selected.operation.description || selected.integration.description || t("scenarios.steps.apiNoDescription")}</div> : <div className="text-[11px] text-amber-600">{t("scenarios.steps.apiOperationUnavailable")}</div>
                     })()}
                     <Field label={t("scenarios.steps.delayBeforeStartSeconds")}>
                       <div className="relative max-w-xs">
@@ -385,10 +412,10 @@ export default function ScenarioStepsTable({
                         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">{t("common.secondsShort")}</span>
                       </div>
                     </Field>
-                    <Field label="Параметры запроса (JSON-объект)">
+                    <Field label={t("scenarios.steps.apiParametersJson")}>
                       <Textarea value={step.apiParametersJson || "{}"} rows={5} className="font-mono text-xs" placeholder={`{\n  "value": 0.65\n}`} onChange={(event) => onUpdateStep(step.id, { apiParametersJson: event.currentTarget.value })} />
                     </Field>
-                    <p className="text-[10px] text-muted-foreground">Параметры подставляются в шаблоны операции вида {"{{param}}"}. Метод, URL и тело запроса настраиваются в разделе «Интеграции».</p>
+                    <p className="text-[10px] text-muted-foreground">{t("scenarios.steps.apiParametersHint")}</p>
                   </div>
                 ) : (
                 <>
@@ -400,7 +427,7 @@ export default function ScenarioStepsTable({
                 <Field label={t("scenarios.steps.room")}>
                   <Select
                     value={step.roomId || undefined}
-                    disabled={isVideoStep && step.videoAudioMode !== "RoomOutput"}
+                    disabled={isVideoStep && step.videoAudioMode !== "RoomOutput" && !step.audioFileId && step.audioTracks.length === 0 && !step.roomId}
                     onValueChange={(roomId) => {
                       if (roomId != null) handleRoomChange(step, roomId)
                     }}
@@ -411,12 +438,13 @@ export default function ScenarioStepsTable({
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="__clear__">{t("scenarios.steps.clearSelection")}</SelectItem>
                       {rooms.map((room) => (
                         <SelectItem key={room.id} value={room.id}>{room.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  {isVideoStep && step.videoAudioMode !== "RoomOutput" ? (
+                  {isVideoStep && step.videoAudioMode !== "RoomOutput" && !step.audioFileId && step.audioTracks.length === 0 ? (
                     <span className="block text-[10px] text-muted-foreground">{t("scenarios.steps.roomNotRequired")}</span>
                   ) : null}
                   {hasRoomOutputIssue && (
@@ -446,6 +474,7 @@ export default function ScenarioStepsTable({
                           </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="__clear__">{t("scenarios.steps.clearSelection")}</SelectItem>
                           {audioFiles.map((file) => (
                             <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>
                           ))}
@@ -552,6 +581,7 @@ export default function ScenarioStepsTable({
                   </div>
                 )}
 
+                {isVideoStep && (
                 <div className="border-t pt-3">
                   <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
                     <Film className="size-3.5" />
@@ -568,7 +598,7 @@ export default function ScenarioStepsTable({
                             onUpdateStep(step.id, {
                               videoFileId: null,
                               videoName: "",
-                              duration: 0,
+                              duration: step.audioFileId ? (audioFiles.find((item) => item.id === step.audioFileId)?.duration ?? 0) : 0,
                               mediaHostId: null,
                               mediaHostName: "",
                               displayKey: null,
@@ -580,15 +610,11 @@ export default function ScenarioStepsTable({
                           onUpdateStep(step.id, {
                             videoFileId: video?.id ?? null,
                             videoName: video?.name ?? "",
-                            duration: video?.durationMs ? video.durationMs / 1000 : 0,
-                            audioFileId: null,
-                            file: "",
-                            translationAudioFileId: null,
-                            translationFile: "",
-                            translationDuration: 0,
-                            primaryLanguage: null,
-                            audioTracks: [],
-                            videoAudioMode: video ? (step.videoAudioMode ?? "Muted") : null,
+                            duration: Math.max(
+                              video?.durationMs ? video.durationMs / 1000 : 0,
+                              step.audioFileId ? (audioFiles.find((item) => item.id === step.audioFileId)?.duration ?? 0) : 0,
+                            ),
+                            videoAudioMode: video ? (step.audioFileId || step.audioTracks.length > 0 ? "Muted" : step.videoAudioMode ?? "Muted") : null,
                           })
                         }}
                       >
@@ -609,7 +635,7 @@ export default function ScenarioStepsTable({
                     <Field label={t("scenarios.steps.videoAudioMode")}>
                       <Select
                         value={videoAudioMode}
-                        disabled={!isVideoStep}
+                        disabled={!isVideoStep || Boolean(step.audioFileId || step.audioTracks.length > 0)}
                         onValueChange={(mode) => {
                           if (mode != null) onUpdateStep(step.id, { videoAudioMode: mode as ScenarioStep["videoAudioMode"] })
                         }}
@@ -623,6 +649,9 @@ export default function ScenarioStepsTable({
                           <SelectItem value="RoomOutput">{t("scenarios.steps.videoAudioRoomOutput")}</SelectItem>
                         </SelectContent>
                       </Select>
+                      {(step.audioFileId || step.audioTracks.length > 0) && (
+                        <span className="block text-[10px] text-muted-foreground">{t("scenarios.steps.videoAudioSeparateSourceHint")}</span>
+                      )}
                     </Field>
 
                     <Field label={t("scenarios.steps.mediaHost")}>
@@ -680,6 +709,7 @@ export default function ScenarioStepsTable({
                     </Field>
                   </div>
                 </div>
+                )}
 
                 <div className="border-t pt-3">
                   <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
@@ -692,7 +722,7 @@ export default function ScenarioStepsTable({
                     {!isMultilingualStep && <Field label={t("scenarios.steps.translationAudio")} className="sm:col-span-1">
                       <Select
                         value={step.translationAudioFileId ?? "__none__"}
-                        disabled={isVideoStep || isMultilingualStep}
+                        disabled={!step.audioFileId || isMultilingualStep}
                         onValueChange={(fileId) => {
                           if (fileId == null) return
                           const selected = fileId === "__none__" ? undefined : audioFiles.find((file) => file.id === fileId)
