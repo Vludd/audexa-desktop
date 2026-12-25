@@ -63,8 +63,8 @@ public sealed class AppIdentityService(AppDbContext db)
 
     public async Task ChangePasswordAsync(Guid id, string password, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(password) || password.Length < 12 || password.Length > 128)
-            throw new ArgumentException("Пароль должен содержать от 12 до 128 символов.");
+        if (string.IsNullOrEmpty(password) || password.Length < 8 || password.Length > 128)
+            throw new ArgumentException("Пароль должен содержать от 8 до 128 символов.");
         var user = await db.AppUsers.FindAsync([id], ct) ?? throw new KeyNotFoundException("Пользователь не найден.");
         SetPassword(user, password);
         await RevokeUserSessionsAsync(id, ct);
@@ -112,8 +112,8 @@ public sealed class AppIdentityService(AppDbContext db)
             throw new ArgumentException("Логин: 3–64 символа, допустимы буквы, цифры, точка, дефис и подчёркивание.");
         if (string.IsNullOrWhiteSpace(displayName) || displayName.Trim().Length > 120)
             throw new ArgumentException("Укажите отображаемое имя (до 120 символов).");
-        if (string.IsNullOrEmpty(password) || password.Length < 12 || password.Length > 128)
-            throw new ArgumentException("Пароль должен содержать от 12 до 128 символов.");
+        if (string.IsNullOrEmpty(password) || password.Length < 8 || password.Length > 128)
+            throw new ArgumentException("Пароль должен содержать от 8 до 128 символов.");
     }
 
     private static void SetPassword(AppUser user, string password)

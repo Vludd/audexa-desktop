@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t, useLocale, type Locale } from "@/i18n";
 import {
   KeyRound,
   LogOut,
@@ -25,24 +26,28 @@ type User = {
 };
 
 const roles = [
-  { value: "Administrator", label: "Администратор" },
-  { value: "Operator", label: "Оператор" },
-  { value: "Viewer", label: "Наблюдатель" },
-];
+  { value: "Administrator", labelKey: "userManagement.roles.administrator" },
+  { value: "Operator", labelKey: "userManagement.roles.operator" },
+  { value: "Viewer", labelKey: "userManagement.roles.viewer" },
+] as const;
 
 function roleLabel(role: string) {
-  return roles.find((item) => item.value === role)?.label ?? role;
+  const item = roles.find((candidate) => candidate.value === role);
+  return item ? t(item.labelKey) : role;
 }
 
-function formatDate(value: string | null) {
-  if (!value) return "Ещё не входил";
-  return new Intl.DateTimeFormat("ru-RU", {
+function formatDate(value: string | null, locale: Locale) {
+  if (!value) return t("userManagement.neverLoggedIn");
+  const dateLocale =
+    locale === "en" ? "en-US" : locale === "kz" ? "kk-KZ" : "ru-RU";
+  return new Intl.DateTimeFormat(dateLocale, {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
 }
 
 export default function UserManagement() {
+  const { locale } = useLocale();
   const [users, setUsers] = useState<User[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
@@ -136,7 +141,7 @@ export default function UserManagement() {
         }),
       });
       setEditingId(null);
-      setMessage("Изменения пользователя сохранены.");
+      setMessage(t("userManagement.userUpdated"));
       setMessageType("success");
       await reload();
     } catch (error) {
@@ -161,7 +166,7 @@ export default function UserManagement() {
       setNewPassword("");
       setPasswordUserId(null);
       setMessage(
-        `Пароль пользователя ${user.username} изменён. Его активные сессии завершены.`,
+        t("userManagement.passwordChanged", { username: user.username }),
       );
       setMessageType("success");
     } catch (error) {
@@ -177,25 +182,24 @@ export default function UserManagement() {
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-4 text-primary" />
-            <h3 className="font-medium">Пользователи и доступ</h3>
+            <h3 className="font-medium">{t("userManagement.title")}</h3>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Создание учётных записей, назначение ролей и управление доступом.
+            {t("userManagement.description")}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void logout()}>
           <LogOut className="size-3.5" />
-          Выйти
+          {t("userManagement.logout")}
         </Button>
       </div>
 
       <div className="rounded-lg border border-dashed bg-muted/20 p-3">
         <p className="text-sm font-medium">
-          Создание учётных записей временно отключено
+          {t("userManagement.creationDisabledTitle")}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Сейчас доступ в Audexa разрешён только администраторам. Первоначальная
-          регистрация первого администратора сохранена.
+          {t("userManagement.creationDisabledDescription")}
         </p>
       </div>
 
@@ -215,9 +219,11 @@ export default function UserManagement() {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="text-sm font-medium">Учётные записи</h4>
+            <h4 className="text-sm font-medium">
+              {t("userManagement.accounts")}
+            </h4>
             <p className="text-xs text-muted-foreground">
-              {users.length} пользователей
+              {t("userManagement.count", { count: users.length })}
             </p>
           </div>
           <Button
@@ -229,17 +235,17 @@ export default function UserManagement() {
             <RefreshCw
               className={`size-3.5 ${loading ? "animate-spin" : ""}`}
             />
-            Обновить
+            {t("userManagement.refresh")}
           </Button>
         </div>
 
         {loading && users.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Загрузка пользователей…
+            {t("userManagement.loading")}
           </p>
         ) : users.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Пользователи не найдены.
+            {t("userManagement.empty")}
           </p>
         ) : (
           <div className="space-y-2">
@@ -270,14 +276,15 @@ export default function UserManagement() {
                             })
                           }
                         >
-                          <Save className="size-3.5" /> Сохранить
+                          <Save className="size-3.5" />{" "}
+                          {t("userManagement.save")}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() => setEditingId(null)}
                         >
-                          <X className="size-3.5" /> Отмена
+                          <X className="size-3.5" /> {t("userManagement.cancel")}
                         </Button>
                       </div>
                     ) : (
@@ -288,7 +295,7 @@ export default function UserManagement() {
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          aria-label="Изменить отображаемое имя"
+                          aria-label={t("userManagement.editDisplayName")}
                           onClick={() => {
                             setEditingId(user.id);
                             setEditingName(user.displayName);
@@ -302,16 +309,25 @@ export default function UserManagement() {
                       {user.username}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Создан: {formatDate(user.createdAtUtc)} · Последний вход:{" "}
-                      {formatDate(user.lastLoginAtUtc)}
+                      {t("userManagement.created", {
+                        date: formatDate(user.createdAtUtc, locale),
+                      })}{" "}
+                      ·{" "}
+                      {t("userManagement.lastLogin", {
+                        date: formatDate(user.lastLoginAtUtc, locale),
+                      })}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={user.isActive ? "secondary" : "outline"}>
-                      {user.isActive ? "Активен" : "Отключён"}
+                      {user.isActive
+                        ? t("userManagement.active")
+                        : t("userManagement.inactive")}
                     </Badge>
                     <select
-                      aria-label={`Роль пользователя ${user.username}`}
+                      aria-label={t("userManagement.roleForUser", {
+                        username: user.username,
+                      })}
                       value={user.role}
                       disabled={busy}
                       onChange={(event) =>
@@ -321,7 +337,7 @@ export default function UserManagement() {
                     >
                       {roles.map((item) => (
                         <option key={item.value} value={item.value}>
-                          {item.label}
+                          {t(item.labelKey)}
                         </option>
                       ))}
                     </select>
@@ -337,7 +353,9 @@ export default function UserManagement() {
                       void updateUser(user, { isActive: !user.isActive })
                     }
                   >
-                    {user.isActive ? "Отключить доступ" : "Включить доступ"}
+                    {user.isActive
+                      ? t("userManagement.disableAccess")
+                      : t("userManagement.enableAccess")}
                   </Button>
                   <Button
                     size="sm"
@@ -350,7 +368,8 @@ export default function UserManagement() {
                       setNewPassword("");
                     }}
                   >
-                    <KeyRound className="size-3.5" /> Сбросить пароль
+                    <KeyRound className="size-3.5" />{" "}
+                    {t("userManagement.resetPassword")}
                   </Button>
                 </div>
 
@@ -361,26 +380,28 @@ export default function UserManagement() {
                   >
                     <div className="min-w-48 flex-1 space-y-1.5">
                       <Label htmlFor={`reset-password-${user.id}`}>
-                        Новый пароль
+                        {t("userManagement.newPassword")}
                       </Label>
                       <Input
                         id={`reset-password-${user.id}`}
                         type="password"
                         required
-                        minLength={12}
+                        minLength={8}
                         maxLength={128}
                         autoComplete="new-password"
                         value={newPassword}
                         onChange={(event) => setNewPassword(event.target.value)}
-                        placeholder="Минимум 12 символов"
+                        placeholder={t("userManagement.passwordMinLength")}
                       />
                     </div>
                     <Button
                       type="submit"
                       size="sm"
-                      disabled={busy || newPassword.length < 12}
+                      disabled={busy || newPassword.length < 8}
                     >
-                      {busy ? "Сохранение…" : "Установить пароль"}
+                      {busy
+                        ? t("userManagement.saving")
+                        : t("userManagement.setPassword")}
                     </Button>
                     <Button
                       size="sm"
@@ -391,13 +412,13 @@ export default function UserManagement() {
                         setNewPassword("");
                       }}
                     >
-                      Отмена
+                      {t("userManagement.cancel")}
                     </Button>
                   </form>
                 )}
                 <p className="mt-2 text-[11px] text-muted-foreground">
-                  Роль: {roleLabel(user.role)}. Изменение роли или отключение
-                  пользователя завершает его активные сессии.
+                  {t("userManagement.role", { role: roleLabel(user.role) })}{" "}
+                  {t("userManagement.accessChangeNotice")}
                 </p>
               </div>
             ))}

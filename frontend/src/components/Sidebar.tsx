@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/api/client";
 import { LogOut } from "lucide-react";
-import { t, type TranslationKey } from "@/i18n";
+import { t, useLocale, type TranslationKey } from "@/i18n";
 import type { Page } from "../types";
 import audexaIcon from "../../../assets/branding/audexa-icon.svg";
 
@@ -43,6 +43,7 @@ const UTILITY_NAV: {
 ];
 
 export default function Sidebar({ current, onChange, role }: Props) {
+  const { locale } = useLocale();
   const isAdmin = role === "Administrator";
   async function logout() {
     try {
@@ -55,7 +56,10 @@ export default function Sidebar({ current, onChange, role }: Props) {
     window.location.reload();
   }
   return (
-    <aside className="flex w-16 shrink-0 flex-col border-r bg-card lg:w-[228px]">
+    <aside
+      lang={locale === "kz" ? "kk" : locale}
+      className="flex w-16 shrink-0 flex-col border-r bg-card lg:w-[228px]"
+    >
       <div className="border-b px-2 pb-3.5 pt-4 lg:px-4">
         <div className="flex items-center justify-center gap-2.5 lg:justify-start">
           <div className="size-9 shrink-0 overflow-hidden rounded-lg shadow-sm">
@@ -67,7 +71,7 @@ export default function Sidebar({ current, onChange, role }: Props) {
               AUDEXA
             </div>
             <div className="text-[10px] font-bold tracking-[0.04em] leading-3 text-primary">
-              MEDIA CONTROL
+              {t("nav.brandSubtitle")}
             </div>
           </div>
         </div>
@@ -137,11 +141,11 @@ export default function Sidebar({ current, onChange, role }: Props) {
             type="button"
             onClick={() => void logout()}
             className="mt-2 flex h-8 w-full items-center justify-center gap-2 rounded-md px-0 text-left text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:justify-start lg:px-2.5"
-            aria-label="Выйти"
-            title="Выйти"
+            aria-label={t("nav.logout")}
+            title={t("nav.logout")}
           >
             <LogOut className="size-4 shrink-0" />
-            <span className="hidden lg:inline">Выйти</span>
+            <span className="hidden lg:inline">{t("nav.logout")}</span>
           </button>
         </div>
       </nav>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { ShieldCheck, LogIn } from "lucide-react";
 import { API_BASE_URL } from "@/api/client";
+import { t } from "@/i18n";
 
 const TOKEN_KEY = "audexa.session.token";
 const USER_KEY = "audexa.session.user";
@@ -104,7 +105,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (hasUsers === null)
     return (
       <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-        Подключение к Audexa…
+        {t("auth.connecting")}
       </div>
     );
 
@@ -120,15 +121,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         </div>
         <h1 className="text-2xl font-semibold">
           {bootstrapAllowed
-            ? "Первоначальная настройка Audexa"
-            : "Вход в Audexa"}
+            ? t("auth.setupTitle")
+            : t("auth.loginTitle")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {bootstrapAllowed
-            ? "Создайте первую учётную запись администратора."
+            ? t("auth.setupDescription")
             : hasUsers
-              ? "Введите свои учётные данные для продолжения."
-              : "Пользователи ещё не созданы. Первичную регистрацию необходимо выполнить из Desktop-приложения."}
+              ? t("auth.loginDescription")
+              : t("auth.noUsersDescription")}
         </p>
         {(bootstrapAllowed || hasUsers) && (
           <>
@@ -137,7 +138,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                 required
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Отображаемое имя"
+                placeholder={t("auth.displayName")}
                 className="mt-5 h-11 w-full rounded-lg border bg-background px-3"
               />
             )}
@@ -146,18 +147,18 @@ export default function AuthGate({ children }: { children: ReactNode }) {
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Логин"
+              placeholder={t("auth.username")}
               autoComplete="username"
               className="mt-4 h-11 w-full rounded-lg border bg-background px-3"
             />
             <input
               required
-              minLength={12}
+              minLength={8}
               maxLength={128}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Пароль (не менее 12 символов)"
+              placeholder={t("auth.passwordPlaceholder", { min: 8 })}
               autoComplete={
                 bootstrapAllowed ? "new-password" : "current-password"
               }
@@ -168,22 +169,22 @@ export default function AuthGate({ children }: { children: ReactNode }) {
               disabled={
                 busy ||
                 !username ||
-                password.length < 12 ||
+                password.length < 8 ||
                 (bootstrapAllowed && !displayName)
               }
               className="mt-5 h-11 w-full rounded-lg bg-primary font-medium text-primary-foreground disabled:opacity-50"
             >
               {busy
-                ? "Проверка…"
+                ? t("auth.checking")
                 : bootstrapAllowed
-                  ? "Создать администратора"
-                  : "Войти"}
+                  ? t("auth.createAdmin")
+                  : t("auth.login")}
             </button>
           </>
         )}
         {!bootstrapAllowed && !hasUsers && (
           <p className="mt-4 text-sm text-muted-foreground">
-            После создания администратора обновите эту страницу.
+            {t("auth.adminCreatedRefresh")}
           </p>
         )}
       </form>

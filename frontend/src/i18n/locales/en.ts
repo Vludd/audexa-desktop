@@ -72,6 +72,64 @@ export const en: Widen<typeof ru> = {
     scheduleRefreshFailed: "Failed to refresh the schedule.",
   },
 
+  auth: {
+    connecting: "Connecting to Audexa…",
+    setupTitle: "Set up Audexa",
+    loginTitle: "Sign in to Audexa",
+    setupDescription: "Create the first administrator account.",
+    loginDescription: "Enter your credentials to continue.",
+    noUsersDescription:
+      "No users have been created yet. Initial registration must be completed in the Desktop app.",
+    displayName: "Display name",
+    username: "Username",
+    passwordPlaceholder: "Password (at least {min} characters)",
+    checking: "Checking…",
+    createAdmin: "Create administrator",
+    login: "Sign in",
+    adminCreatedRefresh: "Refresh this page after creating the administrator.",
+  },
+
+  userManagement: {
+    title: "Users and access",
+    description: "Create accounts, assign roles, and manage access.",
+    logout: "Sign out",
+    creationDisabledTitle: "Account creation is temporarily disabled",
+    creationDisabledDescription:
+      "Only administrators can currently access Audexa. Initial registration of the first administrator is still available.",
+    accounts: "Accounts",
+    count: "Users: {count}",
+    refresh: "Refresh",
+    loading: "Loading users…",
+    empty: "No users found.",
+    save: "Save",
+    cancel: "Cancel",
+    editDisplayName: "Edit display name",
+    created: "Created: {date}",
+    lastLogin: "Last sign-in: {date}",
+    neverLoggedIn: "Never signed in",
+    active: "Active",
+    inactive: "Disabled",
+    roleForUser: "Role for user {username}",
+    disableAccess: "Disable access",
+    enableAccess: "Enable access",
+    resetPassword: "Reset password",
+    newPassword: "New password",
+    passwordMinLength: "At least 8 characters",
+    saving: "Saving…",
+    setPassword: "Set password",
+    userUpdated: "User changes saved.",
+    passwordChanged:
+      "Password for {username} was changed. Their active sessions have been ended.",
+    role: "Role: {role}.",
+    accessChangeNotice:
+      "Changing a user's role or disabling the account ends their active sessions.",
+    roles: {
+      administrator: "Administrator",
+      operator: "Operator",
+      viewer: "Viewer",
+    },
+  },
+
   units: {
     kilohertz: "kHz",
     megabyte: "MB",
@@ -90,6 +148,8 @@ export const en: Widen<typeof ru> = {
     settings: "Settings",
     logs: "Event log",
     description: "Centralized audio control and automation platform",
+    brandSubtitle: "Media control",
+    logout: "Sign out",
   },
 
   header: {
@@ -779,7 +839,6 @@ export const en: Widen<typeof ru> = {
       delayBeforeStartSeconds: "Delay before start (sec.)",
       delaySeconds: "Delay (sec.)",
       duration: "Duration",
-      clearSelection: "Clear selection",
       chooseRoom: "Select a room",
       chooseAudioFile: "Select an audio file",
       videoFile: "Video file",

@@ -670,7 +670,7 @@ export default function ScenarioStepsTable({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__clear__">
-                            {t("scenarios.steps.clearSelection")}
+                            {t("scenarios.steps.chooseRoom")}
                           </SelectItem>
                           {rooms.map((room) => (
                             <SelectItem key={room.id} value={room.id}>
@@ -730,7 +730,7 @@ export default function ScenarioStepsTable({
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="__clear__">
-                                  {t("scenarios.steps.clearSelection")}
+                                  {t("scenarios.steps.chooseAudioFile")}
                                 </SelectItem>
                                 {audioFiles.map((file) => (
                                   <SelectItem key={file.id} value={file.id}>
@@ -783,7 +783,7 @@ export default function ScenarioStepsTable({
                               {t("scenarios.steps.singleTrack")}
                             </SelectItem>
                             <SelectItem value="multilingual">
-                              RU + KZ + EN
+                              {t("scenarios.steps.singleTrack")} + {t("scenarios.steps.threeTracks")}
                             </SelectItem>
                           </SelectContent>
                         </Select>
